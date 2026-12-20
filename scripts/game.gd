@@ -205,6 +205,11 @@ func _start_intro() -> void :
 	else:
 		_narration_len = 5.0 * float(_intro_lines.size())
 		_tts_used = true
+	# The intro must never depend on the audio actually playing, and it must never
+	# sit on a frozen screen for long: clamp whatever length we got to a sane window.
+	if not is_finite(_narration_len) or _narration_len <= 0.5:
+		_narration_len = 5.0 * float(_intro_lines.size())
+	_narration_len = clampf(_narration_len, 4.0, 15.0)
 
 func _advance_intro(delta: float) -> void :
 	_intro_t += delta
@@ -240,6 +245,8 @@ func _speak(text: String) -> void :
 	DisplayServer.tts_speak(text, vid, 90, 0.82, 0.9, 1)
 
 func _end_intro() -> void :
+	if state != "intro":
+		return
 	Audio.stop_narration()
 	if _tts_used and DisplayServer.get_name() != "headless":
 		DisplayServer.tts_stop()
@@ -385,6 +392,12 @@ func _input(event: InputEvent) -> void :
 			KEY_ENTER:
 				if state == "intro":
 					_end_intro()
+	# Touch or click anywhere ends the intro. On a phone the player is frozen here
+	# with nothing to press, so any tap must move the game on.
+	if state == "intro":
+		if (event is InputEventScreenTouch and event.pressed) \
+				or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			_end_intro()
 
 func _keyboard_move() -> void :
 	if state != "play":

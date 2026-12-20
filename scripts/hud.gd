@@ -706,17 +706,30 @@ func _build_intro() -> void :
 	intro_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro_layer.add_child(intro_label)
 
-	var skip: = _button(Settings.t("skip"), Vector2(140, 48), 18)
+	var skip: = _button(Settings.t("skip"), Vector2(200, 64), 24)
 	skip.anchor_left = 1.0
 	skip.anchor_top = 1.0
 	skip.anchor_right = 1.0
 	skip.anchor_bottom = 1.0
-	skip.offset_left = -170.0
-	skip.offset_top = -76.0
+	skip.offset_left = -230.0
+	skip.offset_top = -96.0
 	skip.offset_right = -30.0
-	skip.offset_bottom = -28.0
+	skip.offset_bottom = -32.0
 	skip.pressed.connect( func(): ui_action.emit("skip_intro"))
 	intro_layer.add_child(skip)
+
+	var hint: = _label(Settings.t("tap_to_skip"), 16, Color(0.85, 0.8, 0.68, 0.85))
+	hint.anchor_left = 0.0
+	hint.anchor_right = 1.0
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = 30.0
+	hint.offset_top = -60.0
+	hint.offset_right = -250.0
+	hint.offset_bottom = -30.0
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_layer.add_child(hint)
 
 func show_intro(lines: Array) -> void :
 	_intro_lines = lines
