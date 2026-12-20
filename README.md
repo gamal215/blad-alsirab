@@ -46,3 +46,11 @@ godot --headless --path . --export-release "Android" build/blad.apk
 - مجسمات البيئة: مجموعات مجانية بترخيص CC0 (Kenney).
 - الخط: Cairo — SIL Open Font License.
 - باقي العمل (العالم، السكربتات، الشخصيات، التوليد الإجرائي): من عمل جمال أيمن.
+
+## نشر نسخة الويب (GitHub Pages)
+
+- التصدير بـ **no-threads** (`variant/thread_support=false` → قالب `web_nothreads_release`)، فاللعبة **مش محتاجة `SharedArrayBuffer` ولا هيدرز `COOP`/`COEP`**، وده اللي بيخليها تشتغل على GitHub Pages اللي مش بيدّي هيدرز مخصّصة. متصدّروش بـ threads على Pages: هتفضل تحمّل ومتشتغلش.
+- الـ`wasm` الخام ٣٧.٧ ميجا، بس GitHub Pages بيبعته gzip (`content-encoding: gzip`, `content-type: application/wasm`) فيبقى **٩.٦ ميجا** على الشبكة + `pck` ١.٨ ميجا + `js` ٨٠ كيلو ≈ **١١.٤ ميجا** إجمالًا.
+- النشر: Pages مضبوط على فرع `main` ومجلد `/docs`. أي تصدير جديد: انسخ ملفات `build/web/` إلى `docs/` واعمل commit.
+- المقدمة بتخلص بأي لمسة أو كليك في أي مكان، ومدةها مسقوفة بين ٤ و١٥ ثانية ومش معتمدة على الصوت.
+- بناء العالم على مراحل (`world.build_staged`) مع شاشة تحميل وشريط تقدم — عشان مفيش شاشة متجمّدة على الموبايل.
