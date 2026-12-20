@@ -374,7 +374,7 @@ func _build_environment() -> void :
 	env.background_mode = Environment.BG_SKY
 	var sky: = Sky.new()
 	var sm: = ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.15, 0.32, 0.62)
+	sm.sky_top_color = Color(0.19, 0.34, 0.55)
 	sm.sky_horizon_color = Color(0.97, 0.83, 0.62)
 	sm.sky_curve = 0.16
 	sm.sky_energy_multiplier = 1.05
@@ -392,10 +392,10 @@ func _build_environment() -> void :
 	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.88, 0.74, 0.55)
+	env.fog_light_color = Color(0.92, 0.8, 0.63)
 	env.fog_density = 0.0022 if _quality >= 1 else 0.0032
 	env.fog_depth_begin = 18.0
-	env.fog_depth_end = 240.0 if _quality >= 2 else (190.0 if _quality == 1 else 140.0)
+	env.fog_depth_end = 320.0 if _quality >= 2 else (260.0 if _quality == 1 else 180.0)
 	env.fog_depth_curve = 1.35
 	env.fog_sky_affect = 0.35
 	env.fog_aerial_perspective = 0.45
@@ -403,7 +403,7 @@ func _build_environment() -> void :
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.03
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.18
+	env.adjustment_saturation = 1.1
 	env.adjustment_contrast = 1.14
 	env.adjustment_brightness = 1.0
 	world_env.environment = env
