@@ -24,6 +24,9 @@ var _drag_total: = 0.0
 
 var menu_layer: Control
 var hud_layer: Control
+var loading_layer: Control
+var loading_bar: ProgressBar
+var loading_label: Label
 var intro_layer: Control
 var pause_layer: Control
 var settings_layer: Control
@@ -62,6 +65,7 @@ func _ready() -> void :
 		set_deferred("size", vp.get_visible_rect().size)
 		vp.size_changed.connect(_on_viewport_resized)
 	_build_hud()
+	_build_loading()
 	_build_menu()
 	_build_intro()
 	_build_pause()
@@ -79,16 +83,58 @@ func _on_viewport_resized() -> void :
 	if vp:
 		size = vp.get_visible_rect().size
 	position = Vector2.ZERO
-	for l in [menu_layer, hud_layer, intro_layer, pause_layer, settings_layer, dialogue_layer, death_layer, win_layer, coop_layer]:
+	for l in [menu_layer, hud_layer, loading_layer, intro_layer, pause_layer, settings_layer, dialogue_layer, death_layer, win_layer, coop_layer]:
 		if l:
 			l.position = Vector2.ZERO
 			l.size = size
 	_layout()
 
 func hide_all() -> void :
-	for l in [menu_layer, hud_layer, intro_layer, pause_layer, settings_layer, dialogue_layer, death_layer, win_layer, coop_layer]:
+	for l in [menu_layer, hud_layer, loading_layer, intro_layer, pause_layer, settings_layer, dialogue_layer, death_layer, win_layer, coop_layer]:
 		if l:
 			l.visible = false
+
+func show_loading(text: String) -> void :
+	hide_all()
+	loading_layer.visible = true
+	loading_label.text = text
+	set_loading(0.0)
+
+func set_loading(p: float) -> void :
+	loading_bar.value = clampf(p, 0.0, 1.0) * 100.0
+
+func hide_loading() -> void :
+	loading_layer.visible = false
+
+func _build_loading() -> void :
+	loading_layer = Control.new()
+	loading_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(loading_layer)
+	var bg: = ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.05, 0.043, 0.036, 1.0)
+	loading_layer.add_child(bg)
+
+	loading_label = _label(Settings.t("loading_world"), 28, Color(0.97, 0.92, 0.8))
+	loading_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading_label.offset_bottom = -40.0
+	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	loading_layer.add_child(loading_label)
+
+	loading_bar = ProgressBar.new()
+	loading_bar.min_value = 0.0
+	loading_bar.max_value = 100.0
+	loading_bar.value = 0.0
+	loading_bar.show_percentage = false
+	loading_bar.anchor_left = 0.25
+	loading_bar.anchor_right = 0.75
+	loading_bar.anchor_top = 0.5
+	loading_bar.anchor_bottom = 0.5
+	loading_bar.offset_top = 40.0
+	loading_bar.offset_bottom = 60.0
+	loading_layer.add_child(loading_bar)
+	loading_layer.visible = false
 
 
 

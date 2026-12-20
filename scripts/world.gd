@@ -11,6 +11,9 @@ const TOWN_R: = 44.0
 
 var noise_main: FastNoiseLite
 var noise_detail: FastNoiseLite
+# False until the staged build finishes. The game loop keeps running while the world is
+# being built, so anything that touches sun/sky must check this first.
+var built: = false
 var oasis: = Vector2(-88.0, -62.0)
 var ruins: = Vector2(92.0, -84.0)
 
@@ -72,6 +75,64 @@ func build(quality: int) -> void :
 	_merge_static(get_node("Town"))
 	_merge_static(get_node("Wilds"))
 	_place_spawns()
+	built = true
+
+
+# Same build as build(), but split into steps that yield a frame between each one so
+# the loading screen can draw its progress. A phone is much slower than a desktop:
+# one long blocking call looks like a frozen game, which is what players report.
+func build_staged(quality: int, on_progress: Callable = Callable()) -> void :
+	_quality = quality
+	noise_main = FastNoiseLite.new()
+	noise_main.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise_main.frequency = 0.0075
+	noise_main.fractal_octaves = 4
+	noise_main.fractal_gain = 0.52
+	noise_detail = FastNoiseLite.new()
+	noise_detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise_detail.frequency = 0.035
+	noise_detail.fractal_octaves = 2
+
+	var steps: Array = [
+		func():
+			_make_materials(), 
+		func():
+			_build_environment(), 
+		func():
+			_build_sky(), 
+		func():
+			_build_horizon(), 
+		func():
+			_build_terrain(), 
+		func():
+			_build_town(), 
+		func():
+			_build_wilds(), 
+		func():
+			_dress_town(get_node("Town")), 
+		func():
+			_kit_town(get_node("Town")), 
+		func():
+			_dress_wilds(get_node("Wilds")), 
+		func():
+			_build_ground_cover(self), 
+		func():
+			_merge_static(get_node("Town")), 
+		func():
+			_merge_static(get_node("Wilds")), 
+		func():
+			_place_spawns(), 
+	]
+	var total: = float(steps.size())
+	for i in steps.size():
+		if on_progress.is_valid():
+			on_progress.call(float(i) / total)
+		await get_tree().process_frame
+		(steps[i] as Callable).call()
+	if on_progress.is_valid():
+		on_progress.call(1.0)
+	built = true
+	await get_tree().process_frame
 
 
 
@@ -1088,6 +1149,8 @@ func _multimesh(parent: Node3D, mesh: Mesh, mat: Material, xforms: Array) -> Mul
 
 
 func set_time(t: float) -> void :
+	if not built:
+		return
 
 	var elev: = sin(t * TAU)
 	var azim: = -50.0 + t * 360.0

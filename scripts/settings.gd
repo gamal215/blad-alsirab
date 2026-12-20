@@ -49,6 +49,7 @@ var _strings: = {
 	"loading": ["جارٍ التحميل…", "Loading…"], 
 	"skip": ["تخطّي", "Skip"], 
 	"tap_to_skip": ["المس أي مكان للتخطي", "Tap anywhere to skip"], 
+	"loading_world": ["بنجهّز العالم…", "Building the world…"], 
 	"dead_title": ["سقطتَ في الرمل", "You fell in the sand"], 
 	"dead_sub": ["قم من جديد عند البئر", "Rise again at the well"], 
 	"respawn": ["قم من جديد", "Rise again"], 

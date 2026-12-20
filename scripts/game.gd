@@ -57,7 +57,7 @@ func _ready() -> void :
 			Settings.quality = 2
 	_build_camera()
 	_build_hud()
-	_build_world()
+	await _build_world()
 	_build_npc_bodies()
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
@@ -72,6 +72,7 @@ func _ready() -> void :
 	elif "--autoplay" in OS.get_cmdline_user_args():
 		call_deferred("_autoplay")
 	else:
+		hud.hide_loading()
 		show_menu()
 
 
@@ -110,7 +111,10 @@ func _build_world() -> void :
 	world = World.new()
 	world.name = "World"
 	add_child(world)
-	world.build(Settings.quality)
+	hud.show_loading(Settings.t("loading_world"))
+	await world.build_staged(Settings.quality, func(p: float): hud.set_loading(p))
+	hud.set_loading(1.0)
+	await get_tree().process_frame
 
 	player = Player.new()
 	player.name = "Player"
