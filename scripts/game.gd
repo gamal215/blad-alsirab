@@ -29,6 +29,9 @@ var _tts_used: = false
 var _remote: = {}
 var _sync_t: = 0.0
 var _shots_mode: = false
+var _photo_mode: = false
+var _photo_i: = 0
+var _photo_req: = -1
 var _prev_menu: = "menu"
 
 const INTRO_AR: = [
@@ -48,6 +51,15 @@ const INTRO_EN: = [
 
 func _ready() -> void :
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("web"):
+		var q: = str(JavaScriptBridge.eval("window.location.search", true))
+		var qi: = q.find("shot=")
+		if qi >= 0:
+			var qt: = q.substr(qi + 5)
+			var qe: = qt.find("&")
+			if qe >= 0:
+				qt = qt.substr(0, qe)
+			_photo_req = int(qt)
 	for a in OS.get_cmdline_user_args():
 		if a == "--shots":
 			_shots_mode = true
@@ -63,7 +75,11 @@ func _ready() -> void :
 	Net.peer_left.connect(_on_peer_left)
 	Net.state_changed.connect(_on_net_state)
 	Net.net_error.connect(_on_net_error)
-	if _shots_mode:
+	if _photo_req >= 0:
+		_photo_mode = true
+		_photo_i = _photo_req
+		call_deferred("_enter_photo")
+	elif _shots_mode:
 		call_deferred("_run_shots")
 	elif "--nettest-host" in OS.get_cmdline_user_args():
 		call_deferred("_nettest", true)
@@ -274,6 +290,10 @@ func _set_paused(v: bool) -> void :
 
 
 func _process(delta: float) -> void :
+	if _photo_mode:
+		_photo_apply()
+		_update_day(delta)
+		return
 	if state == "play":
 		_apply_look()
 		if not _shots_mode:
@@ -396,6 +416,12 @@ func _input(event: InputEvent) -> void :
 			KEY_ENTER:
 				if state == "intro":
 					_end_intro()
+			KEY_UP:
+				if _photo_mode:
+					_photo_step(1)
+			KEY_DOWN:
+				if _photo_mode:
+					_photo_step(-1)
 	# Touch or click anywhere ends the intro. On a phone the player is frozen here
 	# with nothing to press, so any tap must move the game on.
 	if state == "intro":
@@ -1106,123 +1132,87 @@ func _probe_rect(r: Rect2) -> void :
 	for h in hits:
 		print("  ", h)
 
-func _run_shots() -> void :
+func _enter_photo() -> void :
+	state = "play"
+	hud.hide_loading()
+	hud.hide_all()
+	player.set_frozen(true)
+	_photo_apply()
+	print("PHOTO spot ", _photo_i, " ", _photo_spots()[_photo_i]["n"])
 
+func _photo_spots() -> Array:
+	var pp: = player.global_position
+	var fwd: = -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var pw: = Vector3(-17.0, 0.0, -4.0)
+	var pn: = Vector3(3.5, 0.0, -4.0)
+	return [
+		{"n": "10_area", "eye": Vector3(2.0, 5.5, 18.0), "at": Vector3(0.0, 1.2, -3.0)}, 
+		{"n": "20_well", "eye": Vector3(4.2, 2.2, 5.6), "at": Vector3(0.0, 1.0, 0.0)}, 
+		{"n": "21_palm", "eye": pw + Vector3(4.6, 2.6, 4.6), "at": pw + Vector3(0.0, 3.6, 0.0)}, 
+		{"n": "22_npc", "eye": pn + Vector3(2.0, 1.6, 2.4), "at": pn + Vector3(0.0, 1.05, 0.0)}, 
+		{"n": "30_hero", "eye": pp + fwd * 2.5 + Vector3(0.0, 1.4, 0.0), "at": pp + Vector3(0.0, 1.12, 0.0)}, 
+	]
+
+func _photo_apply() -> void :
+	var spots: = _photo_spots()
+	_photo_i = clampi(_photo_i, 0, spots.size() - 1)
+	var s: Dictionary = spots[_photo_i]
+	spring.spring_length = 0.0
+	spring.rotation = Vector3.ZERO
+	cam_rig.global_position = s["eye"]
+	cam_rig.look_at(s["at"], Vector3.UP)
+
+func _photo_step(d: int) -> void :
+	var spots: = _photo_spots()
+	_photo_i = wrapi(_photo_i + d, 0, spots.size())
+	_photo_apply()
+	print("PHOTO spot ", _photo_i, " ", spots[_photo_i]["n"])
+
+
+func _run_shots() -> void :
 	state = "play"
 	hud.hide_all()
-	hud.hud_layer.visible = true
 	player.set_frozen(true)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var dir: = "user://shots"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
-	var shots: = [
-		{"name": "00_char", "pos": player.global_position + Vector3(0.0, 1.5, 2.4), "yaw": 0.0, "pitch": -0.1, "len": 0.0}, 
-	]
+	var shots: Array = []
+	var pp: = player.global_position
+	shots.append({"n": "20_wide", "eye": pp + Vector3(0.0, 1.55, 2.6), "at": pp + Vector3(0.0, 1.1, 0.0)})
+	shots.append({"n": "21_well", "eye": Vector3(0.6, 1.75, 4.8), "at": Vector3(0.0, 1.05, 0.0)})
+	var palm: Variant = _first_palm()
+	if palm != null:
+		var pv: Vector3 = palm
+		shots.append({"n": "22_palm", "eye": pv + Vector3(2.9, 1.7, 2.9), "at": pv + Vector3(0.0, 2.7, 0.0)})
+	if world.npcs.size() > 0:
+		var np: Vector3 = world.npcs[0]["pos"]
+		shots.append({"n": "23_npc", "eye": np + Vector3(1.5, 1.45, 1.9), "at": np + Vector3(0.0, 1.0, 0.0)})
 	for s in shots:
-		if s["name"] == "07_dusk":
-			day_time = 0.72
-			world.set_time(day_time)
-			await get_tree().process_frame
-		cam_rig.global_position = s["pos"]
-		cam_rig.rotation.y = s["yaw"]
-		spring.rotation.x = s["pitch"]
-		spring.spring_length = s["len"]
-		for i in 8:
+		cam_rig.global_position = s["eye"]
+		spring.spring_length = 0.0
+		cam_rig.look_at(s["at"], Vector3.UP)
+		spring.rotation.x = 0.0
+		for i in 6:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img: = get_viewport().get_texture().get_image()
-		var path: = ProjectSettings.globalize_path(dir + "/" + str(s["name"]) + ".png")
+		var path: = ProjectSettings.globalize_path(dir + "/" + str(s["n"]) + ".png")
 		img.save_png(path)
 		print("SHOT ", path)
 
-		if s["name"] == "02_plaza":
-			world.get_node("Town").visible = false
-			for i in 4:
-				await get_tree().process_frame
-			print("PERF_NOTOWN draw_calls=", int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)), 
-				" primitives=", int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
-			world.get_node("Town").visible = true
-			for i in 4:
-				await get_tree().process_frame
-		if s["name"] == "07_wilds":
-			print("PERF_WILDS draw_calls=", int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)), 
-				" primitives=", int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
-		if s["name"] == "02_plaza":
-			_report_perf()
-			_probe_ui(Rect2(760, 560, 180, 90))
-			print("CAM pos=", str(cam.global_position.snapped(Vector3.ONE * 0.1)), 
-				" fwd=", str(( - cam.global_transform.basis.z).snapped(Vector3.ONE * 0.01)))
-			_probe_pixel(Vector2(640, 700))
-			_list_at(Vector3(0.5, 0.8, 11.9))
-			_probe_pixel(Vector2(320, 300))
-			_probe_pixel(Vector2(120, 690))
-			_probe_pixel(Vector2(60, 660))
-			_list_at(Vector3(-2.7, 0.8, 11.8))
-			_what_at_screen(Rect2(200, 200, 240, 170))
 
-	cam_rig.global_position = Vector3(0.5, 2.8, 11.0)
-	cam_rig.rotation.y = 0.0
-	spring.rotation.x = -0.11
-	spring.spring_length = 3.8
-	hud.hud_layer.visible = false
-	for i in 6:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(dir + "/14_nohud_plaza.png"))
-	print("SHOT nohud_plaza")
-	hud.hud_layer.visible = true
+func _first_palm() -> Variant:
+	for n in world.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm: = n as MultiMeshInstance3D
+		if mm == null or mm.multimesh == null or mm.multimesh.instance_count <= 0:
+			continue
+		if str(mm.name).begins_with("KitPalms"):
+			return mm.multimesh.get_instance_transform(0).origin + mm.global_position
+	return null
 
-	state = "menu"
-	show_menu()
-	for i in 6:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(dir + "/09_menu.png"))
-	print("SHOT menu")
-
-	hud.hide_all()
-	hud.show_intro(INTRO_AR)
-	hud.set_intro_line(3)
-	_narration_len = 600.0
-	_intro_t = 0.0
-	state = "intro"
-	_cam_yaw = 0.0
-	player.global_position = Vector3(0, 2.0, 32)
-	cam_rig.global_position = Vector3(0, 4.6, 38.0)
-	spring.rotation.x = -0.12
-	spring.spring_length = 5.2
-	for i in 6:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(dir + "/10_intro.png"))
-	print("SHOT intro")
-
-	hud.end_intro()
-	hud.hud_layer.visible = true
-	state = "play"
-	quest_stage = 2
-	_spawn_boss()
-	boss.global_position = Vector3(-2.5, 2.0, 17.0)
-	boss.visible = true
-	player.global_position = Vector3(-1.0, 2.0, 22.0)
-	cam_rig.global_position = Vector3(-0.5, 3.6, 27.0)
-	_cam_yaw = 0.0
-	spring.rotation.x = -0.12
-	spring.spring_length = 0.5
-	for i in 10:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(dir + "/11_boss.png"))
-	print("SHOT boss")
-	hud.hud_layer.visible = false
-	for i in 6:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(dir + "/12_nohud.png"))
-	print("SHOT nohud")
-	print("SHOTS_DONE")
-	get_tree().quit()
 
 func height_at_public(x: float, z: float) -> float:
 	return world.height_at(x, z) + 0.2
