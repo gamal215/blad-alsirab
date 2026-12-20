@@ -37,76 +37,127 @@ var _body_mat: StandardMaterial3D
 var _cloth_mat: StandardMaterial3D
 var _skin_mat: StandardMaterial3D
 
+# Rig layout is fixed: the animation in _process drives these pivots, so the meshes
+# below only hang off them. Never move a pivot without changing the animation too.
 func build() -> void :
 	_body_mat = _mat(cloth, 0.85)
 	_cloth_mat = _mat(cloak_color, 0.9)
-	_skin_mat = _mat(skin, 0.75)
+	_skin_mat = _mat(skin, 0.72)
+	var dark: = _mat(cloth.darkened(0.4), 0.9)
+	var accent_mat: = _mat(accent, 0.55, 0.35)
+	var leather: = _mat(Color(0.3, 0.2, 0.14), 0.85)
+	var boot_mat: = _mat(Color(0.24, 0.17, 0.13), 0.88)
+	var hair_mat: = _mat(Color(0.1, 0.08, 0.07), 0.92)
+	var eye_mat: = _mat(Color(0.06, 0.05, 0.05), 0.35)
+	var trim: = _mat(accent.darkened(0.2), 0.6, 0.3)
 
 	hips = Node3D.new()
 	hips.name = "Hips"
 	hips.position = Vector3(0, 0.92 * body_scale, 0)
 	add_child(hips)
 
+	# --- torso: tapered chest, sash, belt, pauldrons -------------------------
 	torso = Node3D.new()
 	torso.name = "Torso"
 	hips.add_child(torso)
-	_box(torso, Vector3(0.44, 0.56, 0.27), Vector3(0, 0.3, 0), _body_mat)
+	_box(torso, Vector3(0.42, 0.34, 0.26), Vector3(0, 0.36, 0), _body_mat)
+	_box(torso, Vector3(0.36, 0.24, 0.23), Vector3(0, 0.1, 0), _body_mat)
+	# chest cloth wrap, slightly proud of the body so it reads at a distance
+	_box(torso, Vector3(0.44, 0.2, 0.275), Vector3(0, 0.42, 0), _mat(cloth.lightened(0.08), 0.9))
+	# belt + buckle
+	_box(torso, Vector3(0.46, 0.09, 0.29), Vector3(0, 0.02, 0), leather)
+	_box(torso, Vector3(0.09, 0.07, 0.03), Vector3(0, 0.02, 0.145), trim)
+	# diagonal sash across the chest
+	var sash: = _box(torso, Vector3(0.09, 0.52, 0.29), Vector3(0.02, 0.28, 0.0), _mat(cloak_color.lightened(0.06), 0.9))
+	sash.rotation.z = 0.36
+	# shoulder pauldrons
+	var pl: = _box(torso, Vector3(0.19, 0.12, 0.28), Vector3(-0.28, 0.5, 0), _mat(cloth.darkened(0.15), 0.85))
+	pl.rotation.z = 0.18
+	var pr: = _box(torso, Vector3(0.19, 0.12, 0.28), Vector3(0.28, 0.5, 0), _mat(cloth.darkened(0.15), 0.85))
+	pr.rotation.z = -0.18
+	# collar
+	_box(torso, Vector3(0.5, 0.07, 0.27), Vector3(0, 0.53, 0), _mat(cloth.darkened(0.3), 0.9))
 
-	_box(torso, Vector3(0.47, 0.09, 0.3), Vector3(0, 0.04, 0), _mat(accent, 0.6, 0.3))
-	_box(torso, Vector3(0.56, 0.1, 0.28), Vector3(0, 0.52, 0), _mat(cloth.darkened(0.25), 0.85))
-
+	# --- head: face, turban with band and tail ------------------------------
 	head = Node3D.new()
 	head.name = "Head"
 	head.position = Vector3(0, 0.62, 0)
 	torso.add_child(head)
-	var skull: = _sphere(head, 0.145, Vector3(0, 0.1, 0), _skin_mat)
-	skull.scale = Vector3(1.0, 1.12, 1.05)
+	var skull: = _sphere(head, 0.135, Vector3(0, 0.09, 0), _skin_mat)
+	skull.scale = Vector3(1.0, 1.1, 1.02)
+	# jaw / chin
+	_box(head, Vector3(0.17, 0.1, 0.16), Vector3(0, -0.005, -0.01), _skin_mat)
+	# nose
+	_box(head, Vector3(0.045, 0.06, 0.05), Vector3(0, 0.07, -0.125), _skin_mat)
+	# eyes
+	_sphere(head, 0.021, Vector3(-0.052, 0.1, -0.115), eye_mat)
+	_sphere(head, 0.021, Vector3(0.052, 0.1, -0.115), eye_mat)
+	# beard along the jaw
+	_box(head, Vector3(0.15, 0.075, 0.14), Vector3(0, -0.035, -0.03), hair_mat)
+	# turban: squashed sphere wrap + band + neck tail
+	var wrap: = _sphere(head, 0.165, Vector3(0, 0.175, 0.005), _mat(Color(0.9, 0.87, 0.8), 0.88))
+	wrap.scale = Vector3(1.02, 0.72, 1.02)
+	_box(head, Vector3(0.35, 0.055, 0.35), Vector3(0, 0.135, 0.005), trim)
+	var tail: = _box(head, Vector3(0.11, 0.26, 0.05), Vector3(0.07, 0.0, 0.15), _mat(Color(0.88, 0.85, 0.78), 0.9))
+	tail.rotation.x = 0.18
 
-	_box(head, Vector3(0.34, 0.1, 0.34), Vector3(0, 0.21, 0), _mat(accent.darkened(0.15), 0.9))
-	_box(head, Vector3(0.3, 0.13, 0.06), Vector3(0, 0.06, -0.13), _mat(Color(0.1, 0.08, 0.07), 0.9))
-
-
-	_box(torso, Vector3(0.1, 0.62, 0.3), Vector3(0.06, 0.3, 0.0), _mat(accent, 0.55, 0.35)).rotation.z = 0.32
-	_box(torso, Vector3(0.2, 0.11, 0.3), Vector3(-0.28, 0.5, 0), _mat(accent.darkened(0.25), 0.6, 0.3))
-	_box(torso, Vector3(0.2, 0.11, 0.3), Vector3(0.28, 0.5, 0), _mat(accent.darkened(0.25), 0.6, 0.3))
-
-	_box(head, Vector3(0.3, 0.13, 0.3), Vector3(0, 0.14, 0.03), _mat(Color(0.13, 0.1, 0.09), 0.9))
-
+	# --- cloak -------------------------------------------------------------
 	if has_cloak:
-		var cl: = _box(torso, Vector3(0.48, 0.78, 0.05), Vector3(0, 0.2, -0.16), _cloth_mat)
+		var cl: = _box(torso, Vector3(0.5, 0.8, 0.04), Vector3(0, 0.2, -0.17), _cloth_mat)
 		cl.rotation.x = -0.05
+		var cl2: = _box(torso, Vector3(0.54, 0.3, 0.03), Vector3(0, -0.16, -0.2), _mat(cloak_color.darkened(0.12), 0.92))
+		cl2.rotation.x = 0.12
 
-
+	# --- arms --------------------------------------------------------------
 	arm_l = _limb_root(torso, Vector3(-0.29, 0.5, 0), "ArmL")
 	arm_r = _limb_root(torso, Vector3(0.29, 0.5, 0), "ArmR")
 	_box(arm_l, Vector3(0.115, 0.34, 0.115), Vector3(0, -0.17, 0), _body_mat)
 	_box(arm_r, Vector3(0.115, 0.34, 0.115), Vector3(0, -0.17, 0), _body_mat)
+	# sleeve cuffs
+	_box(arm_l, Vector3(0.13, 0.07, 0.13), Vector3(0, -0.31, 0), _mat(cloth.lightened(0.06), 0.9))
+	_box(arm_r, Vector3(0.13, 0.07, 0.13), Vector3(0, -0.31, 0), _mat(cloth.lightened(0.06), 0.9))
 	fore_l = _limb_root(arm_l, Vector3(0, -0.34, 0), "ForeL")
 	fore_r = _limb_root(arm_r, Vector3(0, -0.34, 0), "ForeR")
 	_box(fore_l, Vector3(0.1, 0.3, 0.1), Vector3(0, -0.15, 0), _skin_mat)
 	_box(fore_r, Vector3(0.1, 0.3, 0.1), Vector3(0, -0.15, 0), _skin_mat)
+	# wrist wraps
+	_box(fore_l, Vector3(0.115, 0.08, 0.115), Vector3(0, -0.26, 0), _mat(accent.darkened(0.1), 0.85))
+	_box(fore_r, Vector3(0.115, 0.08, 0.115), Vector3(0, -0.26, 0), _mat(accent.darkened(0.1), 0.85))
+	_sphere(fore_l, 0.055, Vector3(0, -0.315, 0), _skin_mat)
+	_sphere(fore_r, 0.055, Vector3(0, -0.315, 0), _skin_mat)
 
+	# --- sword -------------------------------------------------------------
 	if has_sword:
 		sword = Node3D.new()
 		sword.name = "Sword"
 		sword.position = Vector3(0, -0.31, 0)
 		sword.rotation = Vector3(PI * 0.5, 0, 0)
 		fore_r.add_child(sword)
-		_box(sword, Vector3(0.055, 0.86, 0.012), Vector3(0, 0.52, 0), _mat(Color(0.8, 0.82, 0.86), 0.25, 0.9))
-		_box(sword, Vector3(0.045, 0.1, 0.045), Vector3(0, 0.04, 0), _mat(Color(0.35, 0.22, 0.12), 0.8))
-		_box(sword, Vector3(0.19, 0.035, 0.035), Vector3(0, 0.1, 0), _mat(accent, 0.5, 0.4))
+		var blade_mat: = _mat(Color(0.82, 0.84, 0.88), 0.22, 0.92)
+		_box(sword, Vector3(0.06, 0.72, 0.014), Vector3(0, 0.52, 0), blade_mat)
+		var tip: = _box(sword, Vector3(0.06, 0.16, 0.014), Vector3(0, 0.9, 0), blade_mat)
+		tip.rotation.z = PI * 0.25
+		tip.scale = Vector3(0.7, 1.0, 1.0)
+		# fuller groove, a thin darker line down the blade
+		_box(sword, Vector3(0.014, 0.66, 0.016), Vector3(0, 0.5, 0), _mat(Color(0.55, 0.57, 0.62), 0.3, 0.8))
+		_box(sword, Vector3(0.05, 0.12, 0.05), Vector3(0, 0.11, 0), leather)
+		_box(sword, Vector3(0.2, 0.04, 0.045), Vector3(0, 0.17, 0), trim)
+		_sphere(sword, 0.032, Vector3(0, 0.035, 0), trim)
 
-
+	# --- legs --------------------------------------------------------------
 	leg_l = _limb_root(hips, Vector3(-0.13, 0, 0), "LegL")
 	leg_r = _limb_root(hips, Vector3(0.13, 0, 0), "LegR")
-	_box(leg_l, Vector3(0.145, 0.42, 0.145), Vector3(0, -0.21, 0), _mat(cloth.darkened(0.35), 0.9))
-	_box(leg_r, Vector3(0.145, 0.42, 0.145), Vector3(0, -0.21, 0), _mat(cloth.darkened(0.35), 0.9))
+	_box(leg_l, Vector3(0.15, 0.42, 0.15), Vector3(0, -0.21, 0), dark)
+	_box(leg_r, Vector3(0.15, 0.42, 0.15), Vector3(0, -0.21, 0), dark)
 	shin_l = _limb_root(leg_l, Vector3(0, -0.42, 0), "ShinL")
 	shin_r = _limb_root(leg_r, Vector3(0, -0.42, 0), "ShinR")
 	_box(shin_l, Vector3(0.125, 0.4, 0.125), Vector3(0, -0.2, 0), _body_mat)
 	_box(shin_r, Vector3(0.125, 0.4, 0.125), Vector3(0, -0.2, 0), _body_mat)
-	_box(shin_l, Vector3(0.14, 0.09, 0.24), Vector3(0, -0.4, -0.05), _mat(Color(0.22, 0.16, 0.12), 0.9))
-	_box(shin_r, Vector3(0.14, 0.09, 0.24), Vector3(0, -0.4, -0.05), _mat(Color(0.22, 0.16, 0.12), 0.9))
+	# boot cuffs + boots
+	_box(shin_l, Vector3(0.145, 0.06, 0.145), Vector3(0, -0.03, 0), boot_mat)
+	_box(shin_r, Vector3(0.145, 0.06, 0.145), Vector3(0, -0.03, 0), boot_mat)
+	_box(shin_l, Vector3(0.14, 0.1, 0.25), Vector3(0, -0.39, -0.055), boot_mat)
+	_box(shin_r, Vector3(0.14, 0.1, 0.25), Vector3(0, -0.39, -0.055), boot_mat)
 	compact()
 
 

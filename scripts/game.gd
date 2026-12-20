@@ -1114,7 +1114,7 @@ func _run_shots() -> void :
 	var dir: = "user://shots"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var shots: = [
-		{"name": "05_ruins", "pos": Vector3(56, 8, 58), "yaw": -0.85, "pitch": -0.2, "len": 0.5}, 
+		{"name": "00_char", "pos": player.global_position + Vector3(0.0, 1.5, 2.4), "yaw": 0.0, "pitch": -0.1, "len": 0.0}, 
 	]
 	for s in shots:
 		if s["name"] == "07_dusk":
