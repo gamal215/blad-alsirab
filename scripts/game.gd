@@ -777,18 +777,21 @@ func _build_npc_bodies() -> void :
 
 
 	var palette: = [
-		Color(0.66, 0.16, 0.13), Color(0.15, 0.4, 0.24), Color(0.14, 0.24, 0.52), 
-		Color(0.68, 0.46, 0.1), Color(0.42, 0.16, 0.46), Color(0.1, 0.42, 0.46), 
-		Color(0.6, 0.28, 0.14), Color(0.3, 0.32, 0.36), 
+		Color(0.42, 0.19, 0.16), Color(0.2, 0.31, 0.24), Color(0.17, 0.22, 0.34), 
+		Color(0.45, 0.35, 0.2), Color(0.3, 0.2, 0.3), Color(0.16, 0.3, 0.32), 
+		Color(0.38, 0.26, 0.18), Color(0.28, 0.29, 0.31), Color(0.5, 0.44, 0.33), 
 	]
+	var accents: = [Color(0.8, 0.7, 0.45), Color(0.72, 0.66, 0.55), Color(0.85, 0.72, 0.5)]
 	var ni: = 0
 	for n in world.npcs:
 		var h: = Humanoid.new()
 		h.name = "Townsperson"
 		h.cloth = palette[ni % palette.size()]
 		h.cloak_color = h.cloth.darkened(0.35)
+		h.body_scale = 0.94 + 0.05 * float(ni % 3)
+		h.has_cloak = ni % 3 != 1
+		h.accent = accents[ni % accents.size()]
 		ni += 1
-		h.accent = Color(0.82, 0.7, 0.42)
 		h.skin = Color(0.62, 0.44, 0.31)
 		h.has_sword = false
 		h.build()

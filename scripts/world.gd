@@ -374,10 +374,12 @@ func _build_environment() -> void :
 	env.background_mode = Environment.BG_SKY
 	var sky: = Sky.new()
 	var sm: = ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.22, 0.4, 0.7)
-	sm.sky_horizon_color = Color(0.88, 0.79, 0.62)
+	sm.sky_top_color = Color(0.15, 0.32, 0.62)
+	sm.sky_horizon_color = Color(0.97, 0.83, 0.62)
+	sm.sky_curve = 0.16
+	sm.sky_energy_multiplier = 1.05
 	sm.ground_bottom_color = Color(0.3, 0.25, 0.19)
-	sm.ground_horizon_color = Color(0.74, 0.64, 0.48)
+	sm.ground_horizon_color = Color(0.8, 0.69, 0.5)
 	sm.sun_angle_max = 14.0
 	sm.sun_curve = 0.12
 	sky.sky_material = sm
@@ -389,10 +391,14 @@ func _build_environment() -> void :
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.84, 0.71, 0.54)
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.88, 0.74, 0.55)
 	env.fog_density = 0.0022 if _quality >= 1 else 0.0032
-	env.fog_sky_affect = 0.45
-	env.fog_aerial_perspective = 0.35
+	env.fog_depth_begin = 18.0
+	env.fog_depth_end = 240.0 if _quality >= 2 else (190.0 if _quality == 1 else 140.0)
+	env.fog_depth_curve = 1.35
+	env.fog_sky_affect = 0.35
+	env.fog_aerial_perspective = 0.45
 	env.glow_enabled = _quality >= 2
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.03
@@ -413,7 +419,8 @@ func _build_environment() -> void :
 	sun.directional_shadow_max_distance = 120.0 if _quality >= 2 else (90.0 if _quality == 1 else 60.0)
 	sun.shadow_bias = 0.006
 	sun.shadow_normal_bias = 1.6
-	sun.shadow_blur = 4.2
+	sun.shadow_blur = 6.5
+	sun.shadow_opacity = 0.86
 	sun.light_angular_distance = 2.4
 	add_child(sun)
 
@@ -601,31 +608,81 @@ func _build_town() -> void :
 
 
 	well_pos = Vector3(0, 0, 0)
-	var ring: = MeshInstance3D.new()
-	var cyl: = CylinderMesh.new()
-	cyl.top_radius = 2.2
-	cyl.bottom_radius = 2.5
-	cyl.height = 1.5
-	cyl.radial_segments = 16
-	ring.mesh = cyl
-	ring.material_override = mat_stone
-	ring.position = Vector3(0, 0.75, 0)
-	town.add_child(ring)
+	# Stone rim built from individual blocks instead of one smooth cylinder: it reads
+	# as masonry up close and casts a broken shadow on the sand.
+	var blocks: = 16
+	var stone_ring: = _std(Color(0.62, 0.57, 0.49), 0.92)
+	for bi in blocks:
+		var a: = TAU * float(bi) / float(blocks)
+		var r: = 2.25
+		var h: = 0.42 + 0.06 * float(bi % 3)
+		var bpos: = Vector3(sin(a) * r, 0.62 + 0.04 * float(bi % 2), cos(a) * r)
+		var blk: = _box_rot(town, Vector3(0.95, h, 0.62), bpos, stone_ring, a + PI * 0.5)
+		blk.position.y = 0.55 + 0.03 * float(bi % 4)
+	# inner water surface
 	var water: = MeshInstance3D.new()
 	var wc: = CylinderMesh.new()
-	wc.top_radius = 1.85
-	wc.bottom_radius = 1.85
-	wc.height = 0.2
-	wc.radial_segments = 16
+	wc.top_radius = 1.9
+	wc.bottom_radius = 1.9
+	wc.height = 0.12
+	wc.radial_segments = 20
 	water.mesh = wc
 	water.material_override = mat_water
-	water.position = Vector3(0, 1.35, 0)
+	water.position = Vector3(0, 0.95, 0)
 	town.add_child(water)
+	# stone lip and a darker wet band at the foot
+	var lip: = MeshInstance3D.new()
+	var lc: = CylinderMesh.new()
+	lc.top_radius = 2.45
+	lc.bottom_radius = 2.6
+	lc.height = 0.22
+	lc.radial_segments = 20
+	lip.mesh = lc
+	lip.material_override = _std(Color(0.5, 0.46, 0.4), 0.95)
+	lip.position = Vector3(0, 0.11, 0)
+	town.add_child(lip)
+	var damp: = MeshInstance3D.new()
+	var dc: = CylinderMesh.new()
+	dc.top_radius = 3.1
+	dc.bottom_radius = 3.1
+	dc.height = 0.04
+	dc.radial_segments = 20
+	damp.mesh = dc
+	damp.material_override = _std(Color(0.42, 0.33, 0.22), 1.0)
+	damp.position = Vector3(0, 0.02, 0)
+	town.add_child(damp)
+	# winch: posts, crossbeam, windlass, rope and bucket
 	for sx in [-1.0, 1.0]:
-		_box(town, Vector3(0.25, 3.4, 0.25), Vector3(sx * 1.9, 1.7, 0), mat_wood)
-	_box(town, Vector3(4.4, 0.25, 0.25), Vector3(0, 3.4, 0), mat_wood)
-	_box(town, Vector3(0.06, 1.2, 0.06), Vector3(0, 2.8, 0), mat_dark)
-	_box(town, Vector3(0.8, 0.7, 0.8), Vector3(0, 2.2, 0), mat_wood)
+		_box(town, Vector3(0.22, 3.2, 0.22), Vector3(sx * 1.95, 1.6, 0), mat_wood)
+	_box(town, Vector3(0.3, 0.14, 0.3), Vector3(-1.95, 3.24, 0), mat_dark)
+	_box(town, Vector3(0.3, 0.14, 0.3), Vector3(1.95, 3.24, 0), mat_dark)
+	_box(town, Vector3(4.3, 0.2, 0.24), Vector3(0, 3.35, 0), mat_wood)
+	var drum: = MeshInstance3D.new()
+	var dm: = CylinderMesh.new()
+	dm.top_radius = 0.17
+	dm.bottom_radius = 0.17
+	dm.height = 1.5
+	dm.radial_segments = 10
+	drum.mesh = dm
+	drum.material_override = mat_wood
+	drum.rotation.z = PI * 0.5
+	drum.position = Vector3(0, 3.05, 0)
+	town.add_child(drum)
+	_box(town, Vector3(0.05, 1.5, 0.05), Vector3(0, 2.3, 0), mat_dark)
+	var bucket: = MeshInstance3D.new()
+	var bc: = CylinderMesh.new()
+	bc.top_radius = 0.26
+	bc.bottom_radius = 0.21
+	bc.height = 0.38
+	bc.radial_segments = 10
+	bucket.mesh = bc
+	bucket.material_override = mat_wood
+	bucket.position = Vector3(0, 1.55, 0)
+	town.add_child(bucket)
+	# a stone bench beside the well instead of bare crates
+	_box(town, Vector3(2.6, 0.16, 0.7), Vector3(3.6, 0.52, 0.9), stone_ring)
+	for lx in [-1.0, 1.0]:
+		_box(town, Vector3(0.24, 0.5, 0.6), Vector3(3.6 + lx, 0.26, 0.9), _std(Color(0.54, 0.5, 0.44), 0.95))
 
 
 	for sp in [Vector3(-18.0, 0, 17.5), Vector3(18.0, 0, 17.5), Vector3(-15.0, 0, 6.0)]:
@@ -1115,23 +1172,48 @@ func _cyl_mesh(top: float, bottom: float, h: float, seg: int) -> CylinderMesh:
 	return c
 
 func _frond_mesh() -> ArrayMesh:
+	# A palm crown used to be flat boxes, which read as green slabs from any
+	# distance. Each frond is now a tapered blade built from a few segments with a
+	# raised spine, so it curves, droops and catches light like a leaf.
 	var st: = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count: = 9
+	var count: = 11
 	for i in count:
-		var leaf: = BoxMesh.new()
-		leaf.size = Vector3(0.6, 0.05, 3.9)
-		var ang: = TAU * float(i) / float(count)
-		var droop: = -0.26 - float(i % 3) * 0.16
-		var b: = Basis(Vector3.UP, ang) * Basis(Vector3.RIGHT, droop)
-		var offset: = b * Vector3(0, 0, 1.85)
-		st.append_from(leaf, 0, Transform3D(b, offset))
-		var leaf2: = BoxMesh.new()
-		leaf2.size = Vector3(0.42, 0.05, 2.2)
-		var b2: = Basis(Vector3.UP, ang + 0.35) * Basis(Vector3.RIGHT, droop - 0.5)
-		st.append_from(leaf2, 0, Transform3D(b2, b2 * Vector3(0, 0, 1.0)))
-	var m: = st.commit()
-	return m
+		var ang: = TAU * float(i) / float(count) + 0.11 * float(i % 3)
+		var dir: = Vector3(sin(ang), 0.0, cos(ang))
+		var side: = Vector3(dir.z, 0.0, -dir.x)
+		var length: = 2.7 + 0.45 * float(i % 4)
+		var rise: = 0.62 - 0.12 * float(i % 3)
+		var droop: = 1.15 + 0.3 * float(i % 4)
+		var segs: = 6
+		var rows: = []
+		for sgi in segs + 1:
+			var t: = float(sgi) / float(segs)
+			var p: = dir * (length * t) + Vector3(0.0, rise * t - droop * t * t, 0.0)
+			var w: = 0.26 * pow(1.0 - t, 0.6) + 0.014
+			var fold: = w * 0.7
+			rows.append([p - side * w, p + Vector3(0.0, fold, 0.0), p + side * w])
+		for sgi in segs:
+			var a1: Vector3 = rows[sgi][0]
+			var b1: Vector3 = rows[sgi][1]
+			var c1: Vector3 = rows[sgi][2]
+			var a2: Vector3 = rows[sgi + 1][0]
+			var b2: Vector3 = rows[sgi + 1][1]
+			var c2: Vector3 = rows[sgi + 1][2]
+			st.add_vertex(a1)
+			st.add_vertex(b1)
+			st.add_vertex(b2)
+			st.add_vertex(a1)
+			st.add_vertex(b2)
+			st.add_vertex(a2)
+			st.add_vertex(b1)
+			st.add_vertex(c1)
+			st.add_vertex(c2)
+			st.add_vertex(b1)
+			st.add_vertex(c2)
+			st.add_vertex(b2)
+	st.generate_normals()
+	return st.commit()
 
 func _multimesh(parent: Node3D, mesh: Mesh, mat: Material, xforms: Array) -> MultiMeshInstance3D:
 	var mm: = MultiMesh.new()
