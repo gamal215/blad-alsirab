@@ -632,7 +632,7 @@ func _build_town() -> void :
 	cc.cap_top = false
 	cc.cap_bottom = false
 	cop.mesh = cc
-	cop.material_override = mat_stone
+	cop.material_override = stone_dark
 	cop.position = Vector3(0, 0.95, 0)
 	town.add_child(cop)
 	# the shaft: a dark wall you can see down into, and water well below the rim
@@ -683,13 +683,13 @@ func _build_town() -> void :
 	town.add_child(damp)
 	# winch standing on the parapet: posts, crossbeam, windlass, rope and bucket
 	for sx in [-1.0, 1.0]:
-		_box(town, Vector3(0.2, 2.05, 0.2), Vector3(sx * 1.5, 2.0, 0), mat_wood)
-	_box(town, Vector3(3.35, 0.19, 0.22), Vector3(0, 3.08, 0), mat_wood)
+		_box(town, Vector3(0.2, 2.05, 0.2), Vector3(sx * 1.82, 2.0, 0), mat_wood)
+	_box(town, Vector3(4.0, 0.19, 0.22), Vector3(0, 3.08, 0), mat_wood)
 	var drum: = MeshInstance3D.new()
 	var dm: = CylinderMesh.new()
 	dm.top_radius = 0.16
 	dm.bottom_radius = 0.16
-	dm.height = 1.4
+	dm.height = 1.7
 	dm.radial_segments = 10
 	drum.mesh = dm
 	drum.material_override = mat_wood
