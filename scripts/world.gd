@@ -612,7 +612,7 @@ func _build_town() -> void :
 	# as masonry up close and casts a broken shadow on the sand.
 	var blocks: = 20
 	var stone_ring: = mat_stone
-	var stone_dark: = _std(Color(0.20, 0.18, 0.15), 0.95, 0.0, _noise_tex(0.15, 3, 0.35, 0.8), 3.0)
+	var stone_dark: = _std(Color(0.60, 0.56, 0.49), 0.95, 0.0, _noise_tex(0.15, 3, 0.4, 0.85), 3.0)
 	# Two courses of masonry standing up off the sand. A well reads as a well by the
 	# height of its parapet and by the dark shaft inside it, not by stones laid flat.
 	for course in 2:
