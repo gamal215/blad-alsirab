@@ -612,48 +612,35 @@ func _build_town() -> void :
 	# as masonry up close and casts a broken shadow on the sand.
 	var blocks: = 20
 	var stone_ring: = mat_stone
-	var stone_dark: = _std(Color(0.58, 0.54, 0.47), 0.95, 0.0, _noise_tex(0.15, 3, 0.4, 0.85), 3.0)
+	var stone_dark: = _std(Color(0.20, 0.18, 0.15), 0.95, 0.0, _noise_tex(0.15, 3, 0.35, 0.8), 3.0)
 	# Two courses of masonry standing up off the sand. A well reads as a well by the
 	# height of its parapet and by the dark shaft inside it, not by stones laid flat.
 	for course in 2:
-		var r: = 1.62 - 0.03 * float(course)
+		var r: = 1.76 - 0.03 * float(course)
 		for bi in blocks:
 			var a: = TAU * (float(bi) + 0.5 * float(course)) / float(blocks)
-			var h: = 0.34 + 0.03 * float((bi + course) % 3)
-			var bpos: = Vector3(sin(a) * r, 0.16 + 0.38 * float(course) + h * 0.5, cos(a) * r)
+			var h: = 0.34 + 0.03 * float((bi + course) % 3) + 0.13 * clampf(cos(a), 0.0, 1.0)
+			var bpos: = Vector3(sin(a) * r, 0.16 + 0.38 * float(course) + h * 0.5 + 0.13 * clampf(cos(a), 0.0, 1.0), cos(a) * r)
 			_box_rot(town, Vector3(0.58, h, 0.4), bpos, stone_ring if course == 0 else stone_dark, a + PI * 0.5)
-	# coping ring on top of the parapet
-	var cop: = MeshInstance3D.new()
-	var cc: = CylinderMesh.new()
-	cc.top_radius = 1.9
-	cc.bottom_radius = 1.94
-	cc.height = 0.13
-	cc.radial_segments = 24
-	cc.cap_top = false
-	cc.cap_bottom = false
-	cop.mesh = cc
-	cop.material_override = stone_dark
-	cop.position = Vector3(0, 0.95, 0)
-	town.add_child(cop)
 	# the shaft: a dark wall you can see down into, and water well below the rim
 	var shaft: = MeshInstance3D.new()
 	var sc: = CylinderMesh.new()
-	sc.top_radius = 1.5
-	sc.bottom_radius = 1.35
+	sc.top_radius = 1.62
+	sc.bottom_radius = 1.42
 	sc.height = 3.4
 	sc.radial_segments = 20
 	sc.cap_top = false
 	sc.cap_bottom = false
 	shaft.mesh = sc
-	var shaft_m: = _std(Color(0.07, 0.06, 0.05), 1.0)
+	var shaft_m: = _std(Color(0.025, 0.022, 0.02), 1.0)
 	shaft_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	shaft.material_override = shaft_m
 	shaft.position = Vector3(0, -0.7, 0)
 	town.add_child(shaft)
 	var water: = MeshInstance3D.new()
 	var wc: = CylinderMesh.new()
-	wc.top_radius = 1.3
-	wc.bottom_radius = 1.3
+	wc.top_radius = 1.45
+	wc.bottom_radius = 1.45
 	wc.height = 0.08
 	wc.radial_segments = 20
 	water.mesh = wc
@@ -663,8 +650,8 @@ func _build_town() -> void :
 	# stone footing and a darker wet band at the foot
 	var lip: = MeshInstance3D.new()
 	var lc: = CylinderMesh.new()
-	lc.top_radius = 1.98
-	lc.bottom_radius = 2.16
+	lc.top_radius = 2.12
+	lc.bottom_radius = 2.3
 	lc.height = 0.2
 	lc.radial_segments = 20
 	lip.mesh = lc
@@ -707,10 +694,6 @@ func _build_town() -> void :
 	bucket.material_override = mat_wood
 	bucket.position = Vector3(0, 1.2, 0)
 	town.add_child(bucket)
-	# a stone bench beside the well instead of bare crates
-	_box(town, Vector3(2.6, 0.16, 0.7), Vector3(3.6, 0.52, 0.9), stone_ring)
-	for lx in [-1.0, 1.0]:
-		_box(town, Vector3(0.24, 0.5, 0.6), Vector3(3.6 + lx, 0.26, 0.9), _std(Color(0.54, 0.5, 0.44), 0.95))
 
 
 	for sp in [Vector3(-18.0, 0, 17.5), Vector3(18.0, 0, 17.5), Vector3(-15.0, 0, 6.0)]:
@@ -2130,11 +2113,13 @@ func _dress_town(town: Node3D) -> void :
 
 		if absf(p.x) < 6.5 and p.z > 0.0:
 			continue
-		var kind: = rng.randi() % 7
+		var kind: = rng.randi() % 9
 		match kind:
 			0: _barrel(town, p, rng.randf_range(0.34, 0.48))
 			1: _crate(town, p, rng.randf_range(0.6, 0.95), rng.randf() * TAU)
-			2: _pot(town, p, rng.randf_range(0.8, 1.4))
+			2: pass
+			7: _pot(town, p, rng.randf_range(0.7, 1.5))
+			8: _crate(town, p, rng.randf_range(0.5, 0.8), rng.randf() * TAU)
 			3: _hay(town, p, rng.randf() * TAU)
 			4: _bench(town, p, rng.randf() * TAU)
 			5: _crate(town, p, 0.9, rng.randf() * TAU)
@@ -2156,24 +2141,9 @@ func _dress_town(town: Node3D) -> void :
 			_barrel(town, p, rng.randf_range(0.34, 0.46))
 		else:
 			_crate(town, p, rng.randf_range(0.6, 0.9), rng.randf() * TAU)
-	for i in 6:
-		var a: = TAU * float(i) / 6.0
-		_pot(town, Vector3(cos(a) * 3.1, 0.0, sin(a) * 3.1), 1.0)
-	# Hanging cloths by the gate: four, each a different dye, width and height, so the
-	# street stops reading as one repeated asset pasted down both sides.
-	var cloth_cols: = [Color(0.50, 0.19, 0.15), Color(0.19, 0.23, 0.35), Color(0.54, 0.42, 0.26), Color(0.33, 0.20, 0.15)]
-	var ci: = 0
-	for i in [0, 2]:
-		for sx in [-1.0, 1.0]:
-			var p: = Vector3(sx * 5.6, 0.0, 6.0 + float(i) * 7.0)
-			var ph: = 3.1 + 0.4 * float(ci % 2)
-			var cw: = 1.15 + 0.22 * float(ci % 3)
-			var ch: = 1.3 + 0.3 * float((ci + 1) % 3)
-			_box(town, Vector3(0.13, ph, 0.13), p + Vector3(0, ph * 0.5, 0), mat_wood)
-			_box(town, Vector3(cw + 0.24, 0.09, 0.09), p + Vector3(0, ph - 0.08, 0), mat_wood)
-			var cloth: = _box(town, Vector3(cw, ch, 0.04), p + Vector3(0, ph - 0.16 - ch * 0.5, 0), _std(cloth_cols[ci % 4], 0.95))
-			cloth.rotation.z = 0.03 * float(ci - 2)
-			ci += 1
+	for i in 3:
+		var a: = TAU * float(i) / 3.0 + 0.6
+		_pot(town, Vector3(cos(a) * 3.4, 0.0, sin(a) * 3.4), [0.78, 1.12, 0.92][i])
 
 func _kit_town(town: Node3D) -> void :
 
