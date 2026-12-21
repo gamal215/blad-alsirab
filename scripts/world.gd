@@ -610,74 +610,100 @@ func _build_town() -> void :
 	well_pos = Vector3(0, 0, 0)
 	# Stone rim built from individual blocks instead of one smooth cylinder: it reads
 	# as masonry up close and casts a broken shadow on the sand.
-	var blocks: = 16
-	var stone_ring: = _std(Color(0.62, 0.57, 0.49), 0.92)
-	for bi in blocks:
-		var a: = TAU * float(bi) / float(blocks)
-		var r: = 2.25
-		var h: = 0.42 + 0.06 * float(bi % 3)
-		var bpos: = Vector3(sin(a) * r, 0.62 + 0.04 * float(bi % 2), cos(a) * r)
-		var blk: = _box_rot(town, Vector3(0.95, h, 0.62), bpos, stone_ring, a + PI * 0.5)
-		blk.position.y = 0.55 + 0.03 * float(bi % 4)
-	# inner water surface
+	var blocks: = 20
+	var stone_ring: = mat_stone
+	var stone_dark: = _std(Color(0.58, 0.54, 0.47), 0.95, 0.0, _noise_tex(0.15, 3, 0.4, 0.85), 3.0)
+	# Two courses of masonry standing up off the sand. A well reads as a well by the
+	# height of its parapet and by the dark shaft inside it, not by stones laid flat.
+	for course in 2:
+		var r: = 1.62 - 0.03 * float(course)
+		for bi in blocks:
+			var a: = TAU * (float(bi) + 0.5 * float(course)) / float(blocks)
+			var h: = 0.34 + 0.03 * float((bi + course) % 3)
+			var bpos: = Vector3(sin(a) * r, 0.16 + 0.38 * float(course) + h * 0.5, cos(a) * r)
+			_box_rot(town, Vector3(0.58, h, 0.4), bpos, stone_ring if course == 0 else stone_dark, a + PI * 0.5)
+	# coping ring on top of the parapet
+	var cop: = MeshInstance3D.new()
+	var cc: = CylinderMesh.new()
+	cc.top_radius = 1.9
+	cc.bottom_radius = 1.94
+	cc.height = 0.13
+	cc.radial_segments = 24
+	cop.mesh = cc
+	cop.material_override = mat_stone
+	cop.position = Vector3(0, 0.95, 0)
+	town.add_child(cop)
+	# the shaft: a dark wall you can see down into, and water well below the rim
+	var shaft: = MeshInstance3D.new()
+	var sc: = CylinderMesh.new()
+	sc.top_radius = 1.5
+	sc.bottom_radius = 1.35
+	sc.height = 3.4
+	sc.radial_segments = 20
+	sc.cap_top = false
+	sc.cap_bottom = false
+	shaft.mesh = sc
+	var shaft_m: = _std(Color(0.07, 0.06, 0.05), 1.0)
+	shaft_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shaft.material_override = shaft_m
+	shaft.position = Vector3(0, -0.7, 0)
+	town.add_child(shaft)
 	var water: = MeshInstance3D.new()
 	var wc: = CylinderMesh.new()
-	wc.top_radius = 1.9
-	wc.bottom_radius = 1.9
-	wc.height = 0.12
+	wc.top_radius = 1.3
+	wc.bottom_radius = 1.3
+	wc.height = 0.08
 	wc.radial_segments = 20
 	water.mesh = wc
 	water.material_override = mat_water
-	water.position = Vector3(0, 0.95, 0)
+	water.position = Vector3(0, -1.6, 0)
 	town.add_child(water)
-	# stone lip and a darker wet band at the foot
+	# stone footing and a darker wet band at the foot
 	var lip: = MeshInstance3D.new()
 	var lc: = CylinderMesh.new()
-	lc.top_radius = 2.45
-	lc.bottom_radius = 2.6
-	lc.height = 0.22
+	lc.top_radius = 1.98
+	lc.bottom_radius = 2.16
+	lc.height = 0.2
 	lc.radial_segments = 20
 	lip.mesh = lc
 	lip.material_override = _std(Color(0.5, 0.46, 0.4), 0.95)
-	lip.position = Vector3(0, 0.11, 0)
+	lip.position = Vector3(0, 0.06, 0)
 	town.add_child(lip)
 	var damp: = MeshInstance3D.new()
 	var dc: = CylinderMesh.new()
-	dc.top_radius = 3.1
-	dc.bottom_radius = 3.1
+	dc.top_radius = 2.9
+	dc.bottom_radius = 2.9
 	dc.height = 0.04
 	dc.radial_segments = 20
 	damp.mesh = dc
 	damp.material_override = _std(Color(0.42, 0.33, 0.22), 1.0)
 	damp.position = Vector3(0, 0.02, 0)
 	town.add_child(damp)
-	# winch: posts, crossbeam, windlass, rope and bucket
+	# winch standing on the parapet: posts, crossbeam, windlass, rope and bucket
 	for sx in [-1.0, 1.0]:
-		_box(town, Vector3(0.22, 3.2, 0.22), Vector3(sx * 1.95, 1.6, 0), mat_wood)
-	_box(town, Vector3(0.3, 0.14, 0.3), Vector3(-1.95, 3.24, 0), mat_dark)
-	_box(town, Vector3(0.3, 0.14, 0.3), Vector3(1.95, 3.24, 0), mat_dark)
-	_box(town, Vector3(4.3, 0.2, 0.24), Vector3(0, 3.35, 0), mat_wood)
+		_box(town, Vector3(0.2, 2.05, 0.2), Vector3(sx * 1.5, 2.0, 0), mat_wood)
+	_box(town, Vector3(3.35, 0.19, 0.22), Vector3(0, 3.08, 0), mat_wood)
 	var drum: = MeshInstance3D.new()
 	var dm: = CylinderMesh.new()
-	dm.top_radius = 0.17
-	dm.bottom_radius = 0.17
-	dm.height = 1.5
+	dm.top_radius = 0.16
+	dm.bottom_radius = 0.16
+	dm.height = 1.4
 	dm.radial_segments = 10
 	drum.mesh = dm
 	drum.material_override = mat_wood
 	drum.rotation.z = PI * 0.5
-	drum.position = Vector3(0, 3.05, 0)
+	drum.position = Vector3(0, 2.88, 0)
 	town.add_child(drum)
-	_box(town, Vector3(0.05, 1.5, 0.05), Vector3(0, 2.3, 0), mat_dark)
+	_box(town, Vector3(0.045, 1.55, 0.045), Vector3(0, 2.1, 0), mat_dark)
 	var bucket: = MeshInstance3D.new()
 	var bc: = CylinderMesh.new()
-	bc.top_radius = 0.26
-	bc.bottom_radius = 0.21
-	bc.height = 0.38
+	bc.top_radius = 0.24
+	bc.bottom_radius = 0.19
+	bc.height = 0.34
 	bc.radial_segments = 10
 	bucket.mesh = bc
 	bucket.material_override = mat_wood
-	bucket.position = Vector3(0, 1.55, 0)
+	bucket.position = Vector3(0, 1.2, 0)
 	town.add_child(bucket)
 	# a stone bench beside the well instead of bare crates
 	_box(town, Vector3(2.6, 0.16, 0.7), Vector3(3.6, 0.52, 0.9), stone_ring)
@@ -2131,17 +2157,21 @@ func _dress_town(town: Node3D) -> void :
 	for i in 6:
 		var a: = TAU * float(i) / 6.0
 		_pot(town, Vector3(cos(a) * 3.1, 0.0, sin(a) * 3.1), 1.0)
-	for i in 4:
-		var z: = 6.0 + float(i) * 7.0
+	# Hanging cloths by the gate: four, each a different dye, width and height, so the
+	# street stops reading as one repeated asset pasted down both sides.
+	var cloth_cols: = [Color(0.50, 0.19, 0.15), Color(0.19, 0.23, 0.35), Color(0.54, 0.42, 0.26), Color(0.33, 0.20, 0.15)]
+	var ci: = 0
+	for i in [0, 2]:
 		for sx in [-1.0, 1.0]:
-			var p: = Vector3(sx * 5.6, 0.0, z)
-
-			_box(town, Vector3(0.16, 3.6, 0.16), p + Vector3(0, 1.8, 0), mat_wood)
-			_box(town, Vector3(1.6, 0.11, 0.11), p + Vector3(0, 3.5, 0), mat_wood)
-			_box(town, Vector3(1.5, 0.1, 0.07), p + Vector3(0, 3.4, 0), mat_gold)
-			var cloth: = _box(town, Vector3(1.36, 1.55, 0.05), p + Vector3(0, 2.58, 0), mat_banner)
-			_box(town, Vector3(1.44, 0.1, 0.06), p + Vector3(0, 1.78, 0), mat_gold)
-			_box(town, Vector3(0.16, 0.16, 0.16), p + Vector3(0, 3.64, 0), mat_gold)
+			var p: = Vector3(sx * 5.6, 0.0, 6.0 + float(i) * 7.0)
+			var ph: = 3.1 + 0.4 * float(ci % 2)
+			var cw: = 1.15 + 0.22 * float(ci % 3)
+			var ch: = 1.3 + 0.3 * float((ci + 1) % 3)
+			_box(town, Vector3(0.13, ph, 0.13), p + Vector3(0, ph * 0.5, 0), mat_wood)
+			_box(town, Vector3(cw + 0.24, 0.09, 0.09), p + Vector3(0, ph - 0.08, 0), mat_wood)
+			var cloth: = _box(town, Vector3(cw, ch, 0.04), p + Vector3(0, ph - 0.16 - ch * 0.5, 0), _std(cloth_cols[ci % 4], 0.95))
+			cloth.rotation.z = 0.03 * float(ci - 2)
+			ci += 1
 
 func _kit_town(town: Node3D) -> void :
 
