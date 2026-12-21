@@ -32,6 +32,8 @@ var _shots_mode: = false
 var _photo_mode: = false
 var _photo_i: = 0
 var _photo_req: = -1
+var _pos_mode: = false
+var _pos_t: = 0.0
 var _prev_menu: = "menu"
 
 const INTRO_AR: = [
@@ -60,6 +62,8 @@ func _ready() -> void :
 			if qe >= 0:
 				qt = qt.substr(0, qe)
 			_photo_req = int(qt)
+		if q.find("pos=1") >= 0:
+			_pos_mode = true
 	for a in OS.get_cmdline_user_args():
 		if a == "--shots":
 			_shots_mode = true
@@ -290,6 +294,13 @@ func _set_paused(v: bool) -> void :
 
 
 func _process(delta: float) -> void :
+	if _pos_mode:
+		_pos_t += delta
+		if _pos_t > 0.12:
+			_pos_t = 0.0
+			var pp2: = player.global_position if player != null else Vector3.ZERO
+			var cc2: = cam.global_position if cam != null else Vector3.ZERO
+			JavaScriptBridge.eval("window.__g={x:%.2f,y:%.2f,z:%.2f,cx:%.2f,cy:%.2f,cz:%.2f,s:'%s'}" % [pp2.x, pp2.y, pp2.z, cc2.x, cc2.y, cc2.z, state])
 	if _photo_mode:
 		_photo_apply()
 		_update_day(delta)
@@ -1152,7 +1163,7 @@ func _photo_spots() -> Array:
 		{"n": "20_well", "eye": Vector3(4.2, 2.2, 5.6), "at": Vector3(0.0, 1.0, 0.0)}, 
 		{"n": "21_palm", "eye": pw + Vector3(4.6, 2.6, 4.6), "at": pw + Vector3(0.0, 3.6, 0.0)}, 
 		{"n": "22_npc", "eye": pn + Vector3(2.0, 1.6, 2.4), "at": pn + Vector3(0.0, 1.05, 0.0)}, 
-		{"n": "30_hero", "eye": pp + fwd * 2.5 + Vector3(0.0, 1.4, 0.0), "at": pp + Vector3(0.0, 1.12, 0.0)}, 
+		{"n": "30_hero", "eye": pp - fwd * 2.5 + Vector3(0.0, 1.4, 0.0), "at": pp + Vector3(0.0, 1.12, 0.0)}, 
 	]
 
 func _photo_apply() -> void :
