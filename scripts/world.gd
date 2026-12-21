@@ -629,6 +629,8 @@ func _build_town() -> void :
 	cc.bottom_radius = 1.94
 	cc.height = 0.13
 	cc.radial_segments = 24
+	cc.cap_top = false
+	cc.cap_bottom = false
 	cop.mesh = cc
 	cop.material_override = mat_stone
 	cop.position = Vector3(0, 0.95, 0)
