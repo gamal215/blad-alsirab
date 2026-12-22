@@ -54,6 +54,14 @@ jobs:
           export/android/adb = "$ANDROID_SDK_ROOT/platform-tools/adb"
           EOF
 
+      - name: Signing key from the repository secret
+        env:
+          KEYSTORE_B64: ${{ secrets.BLAD_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "${{ secrets.BLAD_KEYSTORE_PASS }}" | tail -2
+
       - name: Stamp the build number
         run: |
           CODE=$((9 + ${{ github.run_number }}))
@@ -62,19 +70,14 @@ jobs:
 
       - name: Build APK
         env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/release.jks
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: blad
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: blad-ci-${{ github.run_id }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.BLAD_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
-          keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias blad \
-            -keyalg RSA -keysize 2048 -validity 10950 \
-            -dname "CN=Gamal Ayman, O=Mirage Lands, C=EG" \
-            -storepass "$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD" \
-            -keypass "$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
-          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.jks"
           godot --headless --path . --import
           mkdir -p build
-          godot --headless --path . --export-release "Android" "build/blad-0.6.3.apk"
+          godot --headless --path . --export-release "Android" "build/blad-0.6.4.apk"
           ls -la build
 
       - name: Publish the APK as a release
@@ -83,7 +86,7 @@ jobs:
           tag_name: apk-${{ github.run_number }}
           name: بلاد السراب APK ${{ github.run_number }}
           body: |
-            نسخة تجريبية مبنية تلقائيًا من المصدر.
-            المفتاح هنا مؤقت، فلازم تمسح النسخة القديمة قبل التثبيت.
+            نسخة مبنية تلقائيًا من المصدر، موقّعة بالمفتاح الثابت للمشروع —
+            بتتثبت فوق النسخ اللي بعدها من غير مسح.
           files: build/*.apk
           fail_on_unmatched_files: true
