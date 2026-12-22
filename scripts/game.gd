@@ -350,7 +350,8 @@ func _update_camera(delta: float) -> void :
 	# When the spring arm is squeezed against a wall or the well, the camera ends up
 	# inside the hero and his back fills the screen. Drop the body instead.
 	if player != null and not player.mounted:
-		player.humanoid.visible = spring.get_hit_length() > 1.9
+		var cam_d: = cam.global_position.distance_to(player.global_position + Vector3(0, 1.2, 0))
+		player.humanoid.visible = cam_d > 1.7
 
 func _menu_camera(delta: float) -> void :
 
