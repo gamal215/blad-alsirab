@@ -54,6 +54,12 @@ jobs:
           export/android/adb = "$ANDROID_SDK_ROOT/platform-tools/adb"
           EOF
 
+      - name: Stamp the build number
+        run: |
+          CODE=$((9 + ${{ github.run_number }}))
+          sed -i "s|^version/code=.*|version/code=${CODE}|" export_presets.cfg
+          grep '^version/' export_presets.cfg
+
       - name: Build APK
         env:
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: blad
@@ -68,7 +74,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.jks"
           godot --headless --path . --import
           mkdir -p build
-          godot --headless --path . --export-release "Android" "build/blad-0.6.2.apk"
+          godot --headless --path . --export-release "Android" "build/blad-0.6.3.apk"
           ls -la build
 
       - name: Publish the APK as a release
