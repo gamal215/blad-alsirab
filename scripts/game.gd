@@ -301,6 +301,7 @@ func _set_paused(v: bool) -> void :
 
 func _process(delta: float) -> void :
 	_check_stuck()
+	_keep_in_world()
 	if _pos_mode:
 		_pos_t += delta
 		if _pos_t > 0.12:
@@ -1415,3 +1416,27 @@ func _show_stuck() -> void :
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect( func(): get_tree().reload_current_scene())
 	box.add_child(b)
+
+
+# The terrain is 320 x 320. Without a boundary the player walks off the edge and
+# falls forever, which on a phone looks like the game froze. Keep both the player
+# and the horse inside the map and say so when the edge is reached.
+const WORLD_LIMIT: = 152.0
+var _bounds_told: = false
+
+func _keep_in_world() -> void :
+	if state != "play" or player == null:
+		return
+	var p: = player.global_position
+	var cx: = clampf(p.x, - WORLD_LIMIT, WORLD_LIMIT)
+	var cz: = clampf(p.z, - WORLD_LIMIT, WORLD_LIMIT)
+	if is_equal_approx(cx, p.x) and is_equal_approx(cz, p.z):
+		_bounds_told = false
+		return
+	player.global_position = Vector3(cx, p.y, cz)
+	if horse != null and is_instance_valid(horse):
+		var h: = horse.global_position
+		horse.global_position = Vector3(clampf(h.x, - WORLD_LIMIT, WORLD_LIMIT), h.y, clampf(h.z, - WORLD_LIMIT, WORLD_LIMIT))
+	if not _bounds_told:
+		_bounds_told = true
+		hud.toast("حدود العالم — ارجع للبلدة", 2.5)
