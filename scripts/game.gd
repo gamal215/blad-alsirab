@@ -20,7 +20,7 @@ var raiders_killed: = 0
 var day_time: = 0.06
 
 var _cam_yaw: = 0.0
-var _cam_pitch: = -0.24
+var _cam_pitch: = -0.34
 var _narration_len: = 0.0
 var _intro_t: = 0.0
 var _intro_line: = -1
@@ -106,7 +106,7 @@ func _build_camera() -> void :
 	add_child(cam_rig)
 	spring = SpringArm3D.new()
 	spring.name = "Spring"
-	spring.spring_length = 6.4
+	spring.spring_length = 5.9
 	spring.margin = 0.35
 	spring.collision_mask = 1
 	spring.rotation.x = _cam_pitch
@@ -208,7 +208,7 @@ func start_game(load_save: = false) -> void :
 	hud.hide_all()
 	hud.hud_layer.visible = true
 	hud.hud_layer.modulate.a = 1.0
-	spring.spring_length = 6.4
+	spring.spring_length = 5.9
 	player.set_frozen(true)
 	if load_save:
 		_load_game()
@@ -347,6 +347,10 @@ func _update_camera(delta: float) -> void :
 		focus = horse.global_position + Vector3(0, 2.1, 0)
 	cam_rig.global_position = cam_rig.global_position.lerp(focus, clampf(delta * 9.0, 0.0, 1.0))
 	cam_rig.rotation.y = _cam_yaw
+	# When the spring arm is squeezed against a wall or the well, the camera ends up
+	# inside the hero and his back fills the screen. Drop the body instead.
+	if player != null and not player.mounted:
+		player.humanoid.visible = spring.get_hit_length() > 1.9
 
 func _menu_camera(delta: float) -> void :
 

@@ -351,11 +351,10 @@ func _make_materials() -> void :
 		# Compatibility (the loading screen froze for good). Plain UVs are cheap
 		# and always render.
 		mat_sand.uv1_scale = Vector3(6.0, 6.0, 1.0)
-		mat_sand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mat_sand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
-	mat_sand.normal_enabled = true
-	mat_sand.normal_texture = _sand_normal_tex()
-	mat_sand.normal_scale = 0.55
+	# normal map off: the sand shader variant stalled the first terrain frame
+	pass
 
 	var stone_tex: = _noise_tex(0.15, 3, 0.4, 0.85)
 	mat_stone = _std(Color(0.68, 0.64, 0.57), 0.95, 0.0, stone_tex, 3.0)
@@ -618,6 +617,18 @@ func _build_town() -> void :
 
 
 	well_pos = Vector3(0, 0, 0)
+	# The well is the town landmark and the camera kept sliding inside it: give it a
+	# real body so both the player and the spring arm stop at the stone rim.
+	var well_body: = StaticBody3D.new()
+	well_body.name = "WellBody"
+	var well_shape: = CollisionShape3D.new()
+	var well_cyl: = CylinderShape3D.new()
+	well_cyl.radius = 2.35
+	well_cyl.height = 2.6
+	well_shape.shape = well_cyl
+	well_body.add_child(well_shape)
+	well_body.position = Vector3(0, 1.3, 0)
+	town.add_child(well_body)
 	# Stone rim built from individual blocks instead of one smooth cylinder: it reads
 	# as masonry up close and casts a broken shadow on the sand.
 	var blocks: = 20
@@ -874,6 +885,7 @@ func _stall(parent: Node3D, p: Vector3, i: int) -> void :
 		slope.rotate_object_local(Vector3.RIGHT, s * 0.38)
 		var val: = _box(parent, Vector3(3.6, 0.34, 0.05), p + Vector3(0, 2.02, s * 1.42), mat)
 		val.rotation.x = 0.0
+	_cam_blocker(parent, Vector3(3.8, 0.5, 3.2), p + Vector3(0, 2.45, 0))
 	_box(parent, Vector3(3.7, 0.09, 0.09), p + Vector3(0, 2.62, 0), mat_wood)
 	_box(parent, Vector3(0.09, 0.5, 0.09), p + Vector3(-1.7, 2.35, 0), mat_wood)
 	_box(parent, Vector3(0.09, 0.5, 0.09), p + Vector3(1.7, 2.35, 0), mat_wood)
@@ -1167,6 +1179,19 @@ func _place_spawns() -> void :
 	]
 
 
+
+# The camera sat inside the market canopies and house awnings because those are
+# visual meshes with no collider. A thin blocker above head height stops the
+# spring arm short of them without touching the player.
+func _cam_blocker(parent: Node3D, size: Vector3, pos: Vector3) -> void :
+	var body: = StaticBody3D.new()
+	var shape: = CollisionShape3D.new()
+	var box: = BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = pos
+	parent.add_child(body)
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi: = MeshInstance3D.new()
