@@ -302,6 +302,7 @@ func _set_paused(v: bool) -> void :
 func _process(delta: float) -> void :
 	_check_stuck()
 	_keep_in_world()
+	_update_interact_hint()
 	if _pos_mode:
 		_pos_t += delta
 		if _pos_t > 0.12:
@@ -1445,3 +1446,25 @@ func _keep_in_world() -> void :
 	if not _bounds_told:
 		_bounds_told = true
 		hud.toast("حدود العالم — ارجع للبلدة", 2.5)
+
+
+var _interact_near: = false
+
+# On a phone there is no cursor and no key hints, so the interact button has to
+# say when something is in reach.
+func _update_interact_hint() -> void :
+	if hud == null or world == null or player == null or not hud._btn.has("interact"):
+		return
+	var near: = false
+	for n in world.npcs:
+		var np: Vector3 = n["pos"]
+		if player.global_position.distance_to(np) < 5.0:
+			near = true
+			break
+	if not near and horse != null and is_instance_valid(horse):
+		near = player.global_position.distance_to(horse.global_position) < 6.0
+	var b: Button = hud._btn["interact"]
+	b.modulate.a = 1.0 if near else 0.45
+	if near and not _interact_near:
+		hud.toast("اضغط «تفاعل»", 1.6)
+	_interact_near = near
