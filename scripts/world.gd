@@ -46,6 +46,11 @@ var npcs: Array = []
 var gate_guard_pos: = Vector3(0.0, 0.0, 30.0)
 var well_pos: = Vector3(0.0, 0.0, 0.0)
 var ruins_pos: = Vector3.ZERO
+var doors: Array = []
+var interior_origin: = Vector3(0.0, -80.0, 0.0)
+var interior_spawn: = Vector3(0.0, -78.6, 1.5)
+var interior_exit: = Vector3(0.0, -80.0, 6.2)
+var interior_npc: Dictionary = {}
 
 var _quality: = 1
 
@@ -616,6 +621,7 @@ func _build_town() -> void :
 	_mosque(town, Vector3(-30.0, 0.0, -30.0))
 
 
+	_build_interior()
 	well_pos = Vector3(0, 0, 0)
 	# The well is the town landmark and the camera kept sliding inside it: give it a
 	# real body so both the player and the spring arm stop at the stone rim.
@@ -862,6 +868,11 @@ func _house(parent: Node3D, p: Vector3, rot: float, idx: int) -> void :
 		var panel: = _box_rot(parent, Vector3(w * 0.94, 0.06, 1.15), cp + b * Vector3(0, 0.22, s * 0.5), mat_awning, rot)
 		panel.rotate_object_local(Vector3.RIGHT, s * 0.42)
 	_box_rot(parent, Vector3(w * 0.96, 0.08, 0.08), cp + b * Vector3(0, 0.44, 0), mat_wood, rot)
+	doors.append({
+		"pos": p + b * Vector3(0.0, 0.0, d * 0.5 + 1.6), 
+		"yaw": rot, 
+		"name": ["بيت الشيخ", "بيت الحدّاد", "بيت النجار", "بيت العطّار", "بيت الخيّاط", "بيت الفخّاري", "بيت السقّا", "بيت الحلاق", "بيت المعلّم", "بيت التاجر"][idx % 10], 
+	})
 
 func _kit_panel(parent: Node3D, base_p: Vector3, base_rot: float, offset: Vector3, width: float, height: float, key: String) -> void :
 	var b: = Basis(Vector3.UP, base_rot)
@@ -1177,6 +1188,8 @@ func _place_spawns() -> void :
 			"line_en": "Take a handful of dates on me. The sand eats the hungry before the thirsty.", 
 		}, 
 	]
+	if not interior_npc.is_empty():
+		npcs.append(interior_npc)
 
 
 
@@ -2281,3 +2294,75 @@ func _dress_wilds(wilds: Node3D) -> void :
 	gm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var rmi: = _multimesh_colored(wilds, _grass_mesh(), gm, reeds, rcols)
 	rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# One small interior the player can actually walk into. It sits far under the
+# desert so it never shows up in the open world; the door teleports the player
+# in and the same door takes them back out.
+func _build_interior() -> void :
+	var room: = Node3D.new()
+	room.name = "Interior"
+	add_child(room)
+	var o: = interior_origin
+	var plaster: = _plaster_mat()
+	var floor_mat: = StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.36, 0.28, 0.2)
+	floor_mat.roughness = 0.95
+	_solid_box(room, Vector3(13.0, 0.5, 13.0), o + Vector3(0, -0.25, 0), floor_mat)
+	_solid_box(room, Vector3(0.4, 3.6, 13.0), o + Vector3(-6.3, 1.8, 0), plaster)
+	_solid_box(room, Vector3(0.4, 3.6, 13.0), o + Vector3(6.3, 1.8, 0), plaster)
+	_solid_box(room, Vector3(13.0, 3.6, 0.4), o + Vector3(0, 1.8, -6.3), plaster)
+	_solid_box(room, Vector3(5.2, 3.6, 0.4), o + Vector3(-3.9, 1.8, 6.3), plaster)
+	_solid_box(room, Vector3(5.2, 3.6, 0.4), o + Vector3(3.9, 1.8, 6.3), plaster)
+	_box_rot(room, Vector3(13.4, 0.4, 13.4), o + Vector3(0, 3.75, 0), mat_roof, 0.0)
+	# a wooden frame on the doorway so the way out reads from inside
+	for px in [-1.45, 1.45]:
+		_box_rot(room, Vector3(0.22, 3.3, 0.55), o + Vector3(px, 1.65, 6.3), mat_wood, 0.0)
+	_box_rot(room, Vector3(3.1, 0.3, 0.55), o + Vector3(0, 3.35, 6.3), mat_wood, 0.0)
+	_box_rot(room, Vector3(1.6, 0.05, 1.2), o + Vector3(0, 0.03, 5.9), mat_awning, 0.0)
+	# beams, a rug, a chest and two jars so the room reads as lived in
+	_box_rot(room, Vector3(12.8, 0.16, 0.16), o + Vector3(0, 3.4, -3.0), mat_wood, 0.0)
+	_box_rot(room, Vector3(12.8, 0.16, 0.16), o + Vector3(0, 3.4, 3.0), mat_wood, 0.0)
+	_box_rot(room, Vector3(5.0, 0.04, 4.0), o + Vector3(-1.4, 0.03, -2.4), mat_awning, 0.0)
+	_solid_box(room, Vector3(1.5, 1.0, 1.0), o + Vector3(4.6, 0.5, -4.4), mat_wood)
+	for jx in [-4.8, -3.4]:
+		var jar: = MeshInstance3D.new()
+		var cm: = CylinderMesh.new()
+		cm.top_radius = 0.34
+		cm.bottom_radius = 0.42
+		cm.height = 1.0
+		cm.radial_segments = 12
+		jar.mesh = cm
+		jar.material_override = mat_wood
+		jar.position = o + Vector3(jx, 0.5, 4.6)
+		room.add_child(jar)
+	var lamp: = OmniLight3D.new()
+	lamp.position = o + Vector3(0, 3.0, -1.0)
+	lamp.light_energy = 2.2
+	lamp.omni_range = 11.0
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	room.add_child(lamp)
+	interior_npc = {
+		"pos": o + Vector3(-1.4, 0.0, -3.2), "name": "الشيخ سالم", "yaw": 0.5, 
+		"cloth": Color(0.58, 0.54, 0.46), "cloak": Color(0.34, 0.26, 0.2), 
+		"line": "أهلًا يا سراج. البيت بيتك. البئر اللي في الساحة حفره جدّي، وأنا اللي نسيت اسم اللي حفره.", 
+		"line_en": "Welcome, Siraj. This house is yours. My grandfather dug the well in the square, and I am the one who forgot the name of the man who dug it.", 
+	}
+
+
+func _solid_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void :
+	var body: = StaticBody3D.new()
+	var cs: = CollisionShape3D.new()
+	var bs: = BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	body.position = pos
+	body.add_child(cs)
+	parent.add_child(body)
+	var mi: = MeshInstance3D.new()
+	var bm: = BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)

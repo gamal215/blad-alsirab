@@ -592,6 +592,21 @@ func _do_mount() -> void :
 
 func _do_interact() -> void :
 
+	if _inside:
+		if player.global_position.distance_to(world.interior_exit) < 2.8:
+			_leave_house()
+			return
+	elif player.mounted:
+		for dr in world.doors:
+			if player.global_position.distance_to(dr["pos"]) < 2.6:
+				hud.toast("انزل من الحصان الأول" if Settings.is_rtl() else "Get off the horse first", 2.0)
+				return
+	else:
+		for dr in world.doors:
+			if player.global_position.distance_to(dr["pos"]) < 2.6:
+				_enter_house(dr)
+				return
+
 	var best: Dictionary = {}
 	var best_d: = 5.0
 	for n in world.npcs:
@@ -610,6 +625,25 @@ func _do_interact() -> void :
 		return
 	if player.global_position.distance_to(horse.global_position) < 6.0:
 		_do_mount()
+
+var _inside: = false
+var _door_back: = Vector3.ZERO
+
+func _enter_house(dr: Dictionary) -> void :
+	_door_back = dr["pos"]
+	_inside = true
+	# a 5.9 m arm sits outside the room through the doorway, so pull the camera in
+	spring.spring_length = 3.6
+	player.global_position = world.interior_spawn
+	cam_rig.global_position = player.global_position + Vector3(0, 1.55, 0)
+	hud.toast(String(dr.get("name", "البيت")) if Settings.is_rtl() else "Inside", 2.0)
+
+func _leave_house() -> void :
+	_inside = false
+	spring.spring_length = 5.9
+	player.global_position = _door_back + Vector3(0, 1.2, 0)
+	cam_rig.global_position = player.global_position + Vector3(0, 1.55, 0)
+	hud.toast("رجعت للساحة" if Settings.is_rtl() else "Back outside", 2.0)
 
 var _dialogue_open: = false
 
@@ -700,8 +734,9 @@ func _save_game() -> void :
 	var f: = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		return
+	var sp: = _door_back if _inside else player.global_position
 	var d: = {
-		"pos": [player.global_position.x, player.global_position.y, player.global_position.z], 
+		"pos": [sp.x, sp.y, sp.z], 
 		"hp": player.hp, "coins": player.coins, "level": player.level, "xp": player.xp, 
 		"quest": quest_stage, "killed": raiders_killed, "day": day_time, 
 	}
@@ -1484,6 +1519,14 @@ func _update_interact_hint() -> void :
 		if player.global_position.distance_to(np) < 5.0:
 			near = true
 			break
+	if not near:
+		if _inside:
+			near = player.global_position.distance_to(world.interior_exit) < 2.8
+		elif not player.mounted:
+			for dr in world.doors:
+				if player.global_position.distance_to(dr["pos"]) < 2.6:
+					near = true
+					break
 	if not near and horse != null and is_instance_valid(horse):
 		near = player.global_position.distance_to(horse.global_position) < 6.0
 	var b: Button = hud._btn["interact"]
