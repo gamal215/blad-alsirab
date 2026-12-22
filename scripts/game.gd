@@ -595,8 +595,10 @@ func _do_interact() -> void :
 			best_d = d
 			best = n
 	if not best.is_empty():
-		var line: String = best["line"] if Settings.is_rtl() else best["line_en"]
-		hud.show_dialogue(str(best["name"]), line)
+		_talk_lines = _npc_lines(best)
+		_talk_i = 0
+		hud.show_dialogue(str(best["name"]), String(_talk_lines[0]))
+		hud.set_dialogue_button("التالي" if _talk_lines.size() > 1 else Settings.t("close"))
 		player.set_frozen(true)
 		_dialogue_open = true
 		return
@@ -606,10 +608,15 @@ func _do_interact() -> void :
 var _dialogue_open: = false
 
 func _on_dialogue_closed() -> void :
-	player.set_frozen(false)
 	if not _dialogue_open:
 		return
+	_talk_i += 1
+	if _talk_i < _talk_lines.size():
+		hud.set_dialogue_line(String(_talk_lines[_talk_i]))
+		hud.set_dialogue_button("التالي" if _talk_i < _talk_lines.size() - 1 else Settings.t("close"))
+		return
 	_dialogue_open = false
+	player.set_frozen(false)
 	if quest_stage == 0:
 		quest_stage = 1
 		hud.set_quest(Settings.t("quest1_title"), Settings.t("quest2_obj"))
@@ -1283,11 +1290,13 @@ func _autoplay() -> void :
 	await get_tree().create_timer(0.3).timeout
 	_do_interact()
 	await get_tree().create_timer(0.2).timeout
-	print("AUTOPLAY dialogue_open=", _dialogue_open, " stage=", quest_stage)
-	hud.hide_dialogue()
-	_on_dialogue_closed()
-	await get_tree().create_timer(0.2).timeout
-	print("AUTOPLAY after talk stage=", quest_stage)
+	print("AUTOPLAY dialogue_open=", _dialogue_open, " stage=", quest_stage, " lines=", _talk_lines.size())
+	var talk_loops: = 0
+	while _dialogue_open and talk_loops < 8:
+		_on_dialogue_closed()
+		talk_loops += 1
+		await get_tree().create_timer(0.1).timeout
+	print("AUTOPLAY after talk stage=", quest_stage, " closed=", not _dialogue_open)
 
 	var enemies: = get_tree().get_nodes_in_group("enemy")
 	print("AUTOPLAY raiders=", enemies.size())
@@ -1468,3 +1477,34 @@ func _update_interact_hint() -> void :
 	if near and not _interact_near:
 		hud.toast("اضغط «تفاعل»", 1.6)
 	_interact_near = near
+
+
+var _talk_lines: Array = []
+var _talk_i: = 0
+
+# One line per character reads like a signboard. Each townsperson gets a short
+# back-and-forth that changes with the quest.
+func _npc_lines(n: Dictionary) -> Array :
+	var out: Array = []
+	var nm: = String(n["name"])
+	var rtl: = Settings.is_rtl()
+	out.append(String(n["line"]) if rtl else String(n["line_en"]))
+	var guard: = nm.contains("حارس") or nm.to_lower().contains("warden") or nm.contains("بوابة")
+	if guard:
+		if quest_stage == 0:
+			out.append("خارج السور قبائل الرمل بتقطع الطريق على البئر. اطرد خمسة منهم وأنا أفتحلك البوابة.")
+			out.append("لو اتأذيت ارجع للبئر وهترتاح. ولو لقيت حصان، اركبه — الرمل بعيد.")
+		elif quest_stage == 1:
+			out.append("لسه في ناس منهم بره. كمّل يا سراج، البئر مش هيفضل مستني.")
+		elif quest_stage == 2:
+			out.append("أمير الرمل في الأطلال. لو رحت له، ارجع بالكلام مش بالسيف لوحدك.")
+		else:
+			out.append("البلدة بقت في أمان بفضلك. ارتاح، ولو عايز تتمشى في الرمل مفيش مانع.")
+	else:
+		if quest_stage == 0:
+			out.append("البئر كان أمان البلد. من يوم ما قُطّاع الرمل جم، الناس بقت تخاف تخرج.")
+		elif quest_stage >= 3:
+			out.append("شكرًا يا سراج. أول مرة ننام وإحنا مطمنين.")
+		else:
+			out.append("ربنا يوفقك يا سراج. حارس البوابة بيدوّر على حد يساعده.")
+	return out

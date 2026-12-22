@@ -916,6 +916,7 @@ func _build_dialogue() -> void :
 	v.add_child(dialogue_text)
 
 	var next: = _button(Settings.t("close"), Vector2(140, 46), 18)
+	_btn["dialogue"] = next
 	next.anchor_left = 0.5
 	next.anchor_right = 0.5
 	next.anchor_top = 1.0
@@ -931,6 +932,13 @@ func show_dialogue(npc_name: String, line: String) -> void :
 	dialogue_name.text = npc_name
 	dialogue_text.text = line
 	dialogue_layer.visible = true
+
+func set_dialogue_line(line: String) -> void :
+	dialogue_text.text = line
+
+func set_dialogue_button(text: String) -> void :
+	if _btn.has("dialogue"):
+		(_btn["dialogue"] as Button).text = text
 
 func hide_dialogue() -> void :
 	dialogue_layer.visible = false
