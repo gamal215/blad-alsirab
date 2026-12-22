@@ -17,6 +17,7 @@ var boss: Enemy = null
 var state: = "menu"
 var quest_stage: = 0
 var raiders_killed: = 0
+var _save_acc: = 0.0
 var day_time: = 0.06
 
 var _cam_yaw: = 0.0
@@ -368,6 +369,11 @@ func _update_day(delta: float) -> void :
 	world.set_time(day_time)
 
 func _update_quest() -> void :
+	if state == "play" and player != null:
+		_save_acc += get_process_delta_time()
+		if _save_acc > 20.0:
+			_save_acc = 0.0
+			_save_game()
 	if boss != null and is_instance_valid(boss) and boss.alive:
 		var d: = player.global_position.distance_to(boss.global_position)
 		hud.show_boss(d < 42.0)
@@ -621,6 +627,7 @@ func _on_dialogue_closed() -> void :
 		quest_stage = 1
 		hud.set_quest(Settings.t("quest1_title"), Settings.t("quest2_obj"))
 		hud.toast(Settings.t("quest2_obj"), 3.0)
+		_save_game()
 
 
 
@@ -649,6 +656,8 @@ func _on_enemy_died(e: Enemy) -> void :
 	if quest_stage == 1:
 		raiders_killed += 1
 		hud.toast(("قُطّاع الرمل: " if Settings.is_rtl() else "Raiders: ") + str(raiders_killed) + " / 5", 2.2)
+		hud.set_quest(Settings.t("quest1_title"), Settings.t("quest2_obj") + " — " + str(raiders_killed) + "/5")
+		_save_game()
 		if raiders_killed >= 5:
 			quest_stage = 2
 			hud.set_quest(Settings.t("quest1_title"), Settings.t("quest3_obj"))
@@ -681,6 +690,11 @@ func _respawn() -> void :
 	get_tree().paused = false
 
 
+
+func _notification(what: int) -> void :
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if state == "play" and player != null and is_instance_valid(player):
+			_save_game()
 
 func _save_game() -> void :
 	var f: = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -718,7 +732,7 @@ func _load_game() -> void :
 	hud.set_coins(player.coins)
 	match quest_stage:
 		0: hud.set_quest(Settings.t("quest1_title"), Settings.t("quest1_obj"))
-		1: hud.set_quest(Settings.t("quest1_title"), Settings.t("quest2_obj"))
+		1: hud.set_quest(Settings.t("quest1_title"), Settings.t("quest2_obj") + " — " + str(raiders_killed) + "/5")
 		2:
 			hud.set_quest(Settings.t("quest1_title"), Settings.t("quest3_obj"))
 			_spawn_boss()
@@ -1313,7 +1327,7 @@ func _autoplay() -> void :
 			print("AUTOPLAY raider hp=", e.hp, " alive=", e.alive)
 		else:
 			print("AUTOPLAY raider destroyed (killed by 3 sword hits)")
-		print("AUTOPLAY quest stage=", quest_stage, " killed=", raiders_killed, " coins=", player.coins)
+		print("AUTOPLAY quest stage=", quest_stage, " killed=", raiders_killed, " coins=", player.coins, " objective=", hud.objective_label.text)
 
 	player.global_position = world.horse_spawn + Vector3(0, 1.0, 1.5)
 	await get_tree().create_timer(0.3).timeout
