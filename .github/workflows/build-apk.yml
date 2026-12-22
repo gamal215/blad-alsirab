@@ -1,0 +1,83 @@
+name: build-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'scripts/**'
+      - 'scenes/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot 4.6.3 + export templates
+        run: |
+          set -euo pipefail
+          wget -q -O /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.6.3-stable_linux.x86_64
+          sudo mv /tmp/godot/Godot_v4.6.3-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q -O /tmp/templates.tpz https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/4.6.3.stable
+          godot --version
+
+      - name: Android SDK pieces
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;36.0.0" "platforms;android-36" > /dev/null
+          ls "$SDK/build-tools"
+
+      - name: Editor settings for the exporter
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/adb = "$ANDROID_SDK_ROOT/platform-tools/adb"
+          EOF
+
+      - name: Build APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: blad
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: blad-ci-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias blad \
+            -keyalg RSA -keysize 2048 -validity 10950 \
+            -dname "CN=Gamal Ayman, O=Mirage Lands, C=EG" \
+            -storepass "$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD" \
+            -keypass "$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.jks"
+          godot --headless --path . --import
+          mkdir -p build
+          godot --headless --path . --export-release "Android" "build/blad-0.6.2.apk"
+          ls -la build
+
+      - name: Publish the APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: بلاد السراب APK ${{ github.run_number }}
+          body: |
+            نسخة تجريبية مبنية تلقائيًا من المصدر.
+            المفتاح هنا مؤقت، فلازم تمسح النسخة القديمة قبل التثبيت.
+          files: build/*.apk
+          fail_on_unmatched_files: true
