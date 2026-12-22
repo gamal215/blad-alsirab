@@ -81,6 +81,13 @@ func build(quality: int) -> void :
 # Same build as build(), but split into steps that yield a frame between each one so
 # the loading screen can draw its progress. A phone is much slower than a desktop:
 # one long blocking call looks like a frozen game, which is what players report.
+var step_label: = ""
+
+const STEP_NAMES: = [
+	"تجهيز المواد", "تجهيز الإضاءة", "السماء", "خط الأفق", "الأرض", "البلدة", "البراري", 
+	"زينة البلدة", "مباني البلدة", "زينة البراري", "النباتات", "دمج البلدة", "دمج البراري", "المواقع", 
+]
+
 func build_staged(quality: int, on_progress: Callable = Callable()) -> void :
 	_quality = quality
 	noise_main = FastNoiseLite.new()
@@ -125,6 +132,7 @@ func build_staged(quality: int, on_progress: Callable = Callable()) -> void :
 	]
 	var total: = float(steps.size())
 	for i in steps.size():
+		step_label = String(STEP_NAMES[i]) if i < STEP_NAMES.size() else ""
 		if on_progress.is_valid():
 			on_progress.call(float(i) / total)
 		await get_tree().process_frame
@@ -339,8 +347,10 @@ func _make_materials() -> void :
 	var sand_tex: Texture2D = load("res://assets/tex/sand.jpg")
 	if sand_tex != null:
 		mat_sand.albedo_texture = sand_tex
-		mat_sand.uv1_triplanar = true
-		mat_sand.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		# Triplanar on the sand made the first terrain frame never finish on GL
+		# Compatibility (the loading screen froze for good). Plain UVs are cheap
+		# and always render.
+		mat_sand.uv1_scale = Vector3(6.0, 6.0, 1.0)
 		mat_sand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 	mat_sand.normal_enabled = true

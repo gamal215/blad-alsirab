@@ -35,6 +35,9 @@ var _photo_req: = -1
 var _pos_mode: = false
 var _pos_t: = 0.0
 var _prev_menu: = "menu"
+var _loading: = false
+var _last_prog_ms: = 0
+var _stuck_shown: = false
 
 const INTRO_AR: = [
 	"في زمنٍ نسيت فيه الأرضُ أسماءها، بقيتْ بلادُ السراب آخرَ ما يذكره الناس.", 
@@ -132,7 +135,10 @@ func _build_world() -> void :
 	world.name = "World"
 	add_child(world)
 	hud.show_loading(Settings.t("loading_world"))
-	await world.build_staged(Settings.quality, func(p: float): hud.set_loading(p))
+	_loading = true
+	_last_prog_ms = Time.get_ticks_msec()
+	await world.build_staged(Settings.quality, _on_world_progress)
+	_loading = false
 	hud.set_loading(1.0)
 	await get_tree().process_frame
 
@@ -294,6 +300,7 @@ func _set_paused(v: bool) -> void :
 
 
 func _process(delta: float) -> void :
+	_check_stuck()
 	if _pos_mode:
 		_pos_t += delta
 		if _pos_t > 0.12:
@@ -1356,3 +1363,55 @@ func _sample(tag: String, pts: Array) -> void :
 	for p in pts:
 		out += " %s=%s" % [str(p), str(img.get_pixel(p.x, p.y))]
 	print("PROBE ", tag, out)
+
+
+func _on_world_progress(p: float) -> void :
+	_last_prog_ms = Time.get_ticks_msec()
+	if hud != null and world != null and world.step_label != "":
+		hud.loading_label.text = Settings.t("loading_world") + "\n" + world.step_label
+	if hud != null:
+		hud.set_loading(p)
+
+
+func _check_stuck() -> void :
+	if not _loading or _stuck_shown:
+		return
+	if Time.get_ticks_msec() - _last_prog_ms < 15000:
+		return
+	_show_stuck()
+
+
+func _show_stuck() -> void :
+	_stuck_shown = true
+	var layer: = CanvasLayer.new()
+	layer.name = "StuckScreen"
+	layer.layer = 200
+	add_child(layer)
+	var root: = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = Settings.theme
+	layer.add_child(root)
+	var bg: = ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.05, 0.043, 0.036, 1.0)
+	root.add_child(bg)
+	var box: = VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 22)
+	root.add_child(box)
+	var l: = Label.new()
+	var step: = "—"
+	if world != null and world.step_label != "":
+		step = world.step_label
+	l.text = "اللعبة وقفت وهي بتجهّز: " + step + "\n\nجرّب تاني. ولو وقفت عند نفس الخطوة، ابعتلي صورة الشاشة دي."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 26)
+	box.add_child(l)
+	var b: = Button.new()
+	b.text = "إعادة المحاولة"
+	b.custom_minimum_size = Vector2(280, 64)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect( func(): get_tree().reload_current_scene())
+	box.add_child(b)
